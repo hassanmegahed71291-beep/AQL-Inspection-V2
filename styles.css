@@ -547,3 +547,68 @@ html,body{max-width:100%;overflow-x:hidden}
 .menu-ver{text-align:center;font-size:11px;color:#7f96ad;padding:8px 0 2px}
 @media(max-width:899px){.main .top-menu{position:fixed;top:calc(78px + env(safe-area-inset-top));inset-inline:10px;z-index:45}}
 .main.inspection-report-route .cloud-chip.ok::after{content:'✓';font-size:9px;position:absolute;margin:15px 0 0 13px;background:#16a34a;color:#fff;border-radius:50%;width:12px;height:12px;line-height:12px;text-align:center}
+
+/* v37: photos are always shown complete inside the same box (no cropping, no stretching — works in the PDF too) */
+.pg figure .pgi{height:158px;display:flex;align-items:center;justify-content:center;background:#eef1f5;overflow:hidden}
+.sheet .pg figure .pgi{height:130px}
+@media(min-width:900px){.sheet .pg figure .pgi{height:160px}}
+.pg figure .pgi img{width:auto;height:auto;max-width:100%;max-height:100%;object-fit:contain;display:block}
+.thumb img{object-fit:contain;background:#eef1f5}
+
+/* v38: when the factory uploads its own logo, the logo is shown alone (a bit larger, no factory name beside it) */
+.rlh .rlogo:only-child{height:56px;max-width:230px}
+.ccbrand .rlh .rlogo:only-child{height:66px;max-width:260px}
+
+/* v39: General Settings as expandable buttons */
+.setpage{gap:10px}
+.setsec,.setrow{background:#fff;border:1px solid #d7dee7;border-radius:14px;overflow:hidden}
+.sethead{display:flex;align-items:center;gap:12px;width:100%;padding:13px 14px;background:transparent;border:0;cursor:pointer;text-align:start;color:inherit;font:inherit;min-height:56px}
+.seticon{font-size:21px;width:36px;height:36px;display:inline-flex;align-items:center;justify-content:center;border-radius:10px;background:#eef3f9;flex:0 0 auto}
+.settxt{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+.settxt b{font-size:15px}
+.settxt small{color:#64748b;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.settxt small.ok{color:#15803d}
+.setchev{color:#64748b;font-size:14px;flex:0 0 auto}
+.setsec.open{border-color:#1f4e79;box-shadow:0 2px 10px rgba(31,78,121,.14)}
+.setsec.open .sethead{background:#0b1b31;color:#f4f8ff}
+.setsec.open .sethead small{color:#a8bdd2}
+.setsec.open .seticon{background:rgba(255,255,255,.12)}
+.setsec.open .setchev{color:#cfe0f2}
+.setbody{padding:12px 14px 14px;display:grid;gap:10px;min-width:0}
+.setrow{display:flex;align-items:center;gap:10px;padding:10px 14px;min-height:56px}
+.setlogo{height:38px;max-width:110px;object-fit:contain;border:1px solid #e2e8f0;border-radius:8px;background:#fff;padding:2px;flex:0 0 auto}
+.set-save{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.set-save .btn.p{min-width:150px}
+.set-msg{margin:0}
+.setdiv{font-size:12px;color:#64748b;margin:8px 4px 0;letter-spacing:.3px}
+html[data-theme="dark"] .setsec,html[data-theme="dark"] .setrow{background:#121e30;border-color:#294969}
+html[data-theme="dark"] .seticon{background:#1a2b44}
+html[data-theme="dark"] .settxt small,html[data-theme="dark"] .setchev,html[data-theme="dark"] .setdiv{color:#8fa6bb}
+@media(max-width:420px){.setrow{gap:7px;padding:8px 10px}.setrow .seticon{width:32px;height:32px;font-size:18px}.setrow .btn.s{padding:7px 10px}.setlogo{max-width:64px}}
+
+/* v40: one design for "Download PDF" (navy) + "Send via WhatsApp" (green) on every page */
+.pdf-actions{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:8px 0}
+.pdf-actions .btn{justify-content:center;min-width:0;min-height:46px;padding-inline:8px;font-size:13px;font-weight:700;white-space:normal;text-align:center}
+.pdf-actions .pdf-wa,.btn.pdf-wa{background:#16834a;border-color:#16834a;color:#fff}
+.pdf-actions .pdf-wa:hover,.btn.pdf-wa:hover{filter:brightness(1.07)}
+.btn.s.pdf-wa{padding:6px 10px}
+.rtools .pdf-actions{flex:1 1 100%;margin:0}
+.filters .pdf-actions{grid-column:1/-1;margin:0}
+@media(max-width:420px){.pdf-actions .btn{font-size:12px;min-height:44px}}
+
+/* v41: Manager Panel as expandable buttons (same look as General Settings) */
+.dkpis{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+@media(min-width:700px){.dkpis{grid-template-columns:repeat(3,minmax(0,1fr))}}
+.dkpi{background:#fff;border:1px solid #d7dee7;border-inline-start:5px solid #94a3b8;border-radius:14px;padding:11px 14px;display:flex;flex-direction:column;gap:2px;min-width:0}
+.dkpi b{font-size:28px;line-height:1.1}
+.dkpi span{font-size:12.5px;color:#64748b}
+.dkpi.navy{border-inline-start-color:#1f4e79}.dkpi.green{border-inline-start-color:#15803d}.dkpi.green b{color:#15803d}
+.dkpi.red{border-inline-start-color:#b91c1c}.dkpi.red b{color:#b91c1c}.dkpi.amber{border-inline-start-color:#f59e0b}.dkpi.amber b{color:#b45309}
+.dkpi.blue{border-inline-start-color:#2563eb}.dkpi.blue b{color:#2563eb}
+.setbadge{background:#f59e0b;color:#fff;border-radius:999px;min-width:24px;padding:2px 9px;font-weight:800;font-size:13px;text-align:center;flex:0 0 auto}
+.dsec>.card,.dsec>.stack>.card{border:0;box-shadow:none;padding:0;background:transparent}
+.dsec>.card>.row.wrap:first-child{display:none}
+.dsec>.stack>.card:first-child>.row:first-child>h3{display:none}
+.dsec>.card.form>h3:first-child{display:none}
+html[data-theme="dark"] .dkpi{background:#121e30;border-color:#294969}
+html[data-theme="dark"] .dkpi span{color:#8fa6bb}
