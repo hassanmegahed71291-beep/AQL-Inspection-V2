@@ -626,3 +626,10 @@ html[data-theme="dark"] .dkpi span{color:#8fa6bb}
 html[data-theme="dark"] .dlchip,html[data-theme="dark"] .dlbadge{background:#1a2b44;border-color:#294969;color:#b8c9db}
 html[data-theme="dark"] .dlchip.done,html[data-theme="dark"] .dlbadge.all{background:#10351f;border-color:#1f6b3f;color:#7ee0a8}
 html[data-theme="dark"] .dlchip.changed,html[data-theme="dark"] .dlbadge.part{background:#3a2a0a;border-color:#8a6a1c;color:#f3c76a}
+
+/* MEYAR defect library: garment and department navigation */
+.libdeptchips{padding-top:2px;padding-bottom:8px;flex-wrap:wrap;overflow:visible}
+.libdeptchip{min-height:36px;padding:0 14px;font-size:13px}
+.libdept-edit{display:flex;flex-direction:column;gap:6px;margin:10px 0;font-weight:600}
+.libdept-edit select{width:100%;min-height:42px;border:1px solid var(--line);border-radius:10px;padding:8px;background:#fff;color:var(--ink)}
+@media(max-width:600px){.libchips{gap:6px}.libchip{padding:0 14px;min-height:42px}.libdeptchips{display:flex;flex-wrap:wrap}.libdeptchip{flex:1 1 calc(50% - 6px);white-space:normal;min-height:40px}.libitem{align-items:flex-start}}
