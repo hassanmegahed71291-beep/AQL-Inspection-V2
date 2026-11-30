@@ -612,3 +612,17 @@ html[data-theme="dark"] .settxt small,html[data-theme="dark"] .setchev,html[data
 .dsec>.card.form>h3:first-child{display:none}
 html[data-theme="dark"] .dkpi{background:#121e30;border-color:#294969}
 html[data-theme="dark"] .dkpi span{color:#8fa6bb}
+
+/* v42: "downloaded" marks on reports and folders */
+.dlchip,.dlbadge{display:inline-flex;align-items:center;border:1px solid #cbd5e1;background:#f1f5f9;color:#475569;border-radius:999px;padding:5px 10px;font-size:12px;font-weight:700;white-space:nowrap;line-height:1.2}
+.dlchip{cursor:pointer}
+.dlchip.done,.dlbadge.all{background:#ecfdf3;border-color:#86d3a5;color:#15803d}
+.dlchip.changed,.dlbadge.part{background:#fffbeb;border-color:#f4c46a;color:#b45309}
+.zipbox{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.fold .zipbox{flex:1 1 100%}
+.fold-po>summary{flex-wrap:wrap}
+.fold-po>summary .zipbox{flex:1 1 100%}
+.fold-dl.dl-new{background:#fff;color:#1f4e79;border-color:#1f4e79}
+html[data-theme="dark"] .dlchip,html[data-theme="dark"] .dlbadge{background:#1a2b44;border-color:#294969;color:#b8c9db}
+html[data-theme="dark"] .dlchip.done,html[data-theme="dark"] .dlbadge.all{background:#10351f;border-color:#1f6b3f;color:#7ee0a8}
+html[data-theme="dark"] .dlchip.changed,html[data-theme="dark"] .dlbadge.part{background:#3a2a0a;border-color:#8a6a1c;color:#f3c76a}
