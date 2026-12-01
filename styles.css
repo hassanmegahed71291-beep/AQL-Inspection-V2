@@ -676,3 +676,14 @@ html[data-theme="dark"] .libcount{background:#16263d;color:#bcd2ff}
 .trname{flex:1;font-size:14px;min-width:0;overflow-wrap:anywhere}.trlv{font-weight:700;font-size:14px}.trno{font-size:12px;color:#5b6679;width:16px}
 .trnote{font-size:11px;color:#64748b;margin:0}
 .trspark{display:inline-flex}
+.trtypes{padding-top:0}
+
+/* v24b: every report photo sits in the same 4:3 box and is ALWAYS shown whole (nothing is cut); the rest of the box is filled by a faded copy of the photo. A photo cropped to 4:3 fills the box exactly */
+.pg figure .pgi,.sheet .pg figure .pgi{aspect-ratio:4/3;height:auto;display:block;position:relative;overflow:hidden;background:#eef1f5}
+@media(min-width:900px){.sheet .pg figure .pgi{height:auto}}
+.pg figure .pgw{position:absolute;top:0;right:0;bottom:0;left:0;cursor:zoom-in}
+.pg figure .pgw i{position:absolute;top:0;right:0;bottom:0;left:0;background-image:var(--u);background-repeat:no-repeat;background-position:center;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+.pg figure .pgw i.bg{background-size:cover;opacity:.3}
+.pg figure .pgw i.fg{background-size:contain}
+.pg figure.empty .eimg,.sheet .pg figure.empty .eimg{height:auto;aspect-ratio:4/3}
+.cropnote{color:#fff;font-size:12px;opacity:.9;align-self:center;padding:0 6px;white-space:nowrap}
