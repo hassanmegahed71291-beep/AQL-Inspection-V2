@@ -141,7 +141,7 @@ function liveUpdate(){if(!D||!EDIT.includes(D.status)||!(ROUTE.startsWith('#/new
 const bars=(items,max=5)=>{const t=items.slice(0,max);const m=Math.max(1,...t.map(i=>i.value));return t.length?h('div',{class:'bars'},t.map(i=>h('div',{class:'bar'},h('span',{},i.label),h('div',{class:'bt'},h('i',{style:`width:${i.value/m*100}%`})),h('b',{},i.value)))):h('p',{class:'hint'},L('No data.','لا توجد بيانات.'))};
 function rank(rows,key,f){const m={};rows.forEach(r=>{const k=key(r);if(k)m[k]=(m[k]||0)+num(r[f])});return Object.entries(m).map(([label,value])=>({label,value})).sort((a,b)=>b.value-a.value)}
 const libOf=id=>S.lib.find(x=>x.id===id);
-const defName=d=>{const l=libOf(d.defectId);const en=l?l.nameEn:d.nameEn,ar=l?l.nameAr:d.nameAr;return`${d.code||''} ${S.lang==='ar'?(ar||en):en}`.trim()||d.defectId};
+const defName=d=>{const l=libOf(d.defectId);const en=l?l.nameEn:d.nameEn,ar=l?l.nameAr:d.nameAr;return String(S.lang==='ar'?(ar||en):(en||'')).trim()||d.defectId};
 const fld=(label,get,set,attrs)=>h('label',{},label,h('input',Object.assign({},attrs,{value:get()??'',onInput:e=>{set(e.target.value)}})));
 function compress(file,max=1280){return new Promise((res,rej)=>{const u=URL.createObjectURL(file),im=new Image();im.onload=()=>{const r=Math.min(1,max/Math.max(im.width,im.height)),c=document.createElement('canvas');c.width=Math.round(im.width*r);c.height=Math.round(im.height*r);const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.drawImage(im,0,0,c.width,c.height);URL.revokeObjectURL(u);res(c.toDataURL('image/jpeg',.8))};im.onerror=()=>rej(new Error('img'));im.src=u})}
 function pickOne(cb){const i=document.createElement('input');i.type='file';i.accept='image/*';i.onchange=async()=>{const f=i.files[0];if(!f)return;try{cb(await compress(f,500))}catch(e){alert(L('Could not read image.','تعذرت قراءة الصورة.'))}};i.click()}
@@ -471,16 +471,111 @@ async function makeMonthlyPdf(page,month){
   finally{stage.remove()}
   return pdf.output('blob');
 }
+/* ---------- quality trend charts (monthly report): garments + departments ---------- */
+const TR_PAL=['#7F77DD','#1D9E75','#D85A30','#378ADD','#D4537E','#BA7517','#639922','#0F766E','#9333EA'];
+const trAvg=a=>{const v=a.filter(x=>x!=null);return v.length?v.reduce((p,c)=>p+c,0)/v.length:null};
+const trDelta=a=>{const v=a.filter(x=>x!=null);if(v.length<2)return null;const t=Math.max(1,Math.floor(v.length/3));return trAvg(v.slice(-t))-trAvg(v.slice(0,t))};
+const trPct=(rs,f)=>{const s=rs.reduce((a,r)=>a+r.smp,0);return s?rs.reduce((a,r)=>a+f(r),0)/s*100:null};
+function trWeek(ds){const d=new Date(ds+'T00:00:00'),t=new Date(Date.UTC(d.getFullYear(),d.getMonth(),d.getDate())),n=t.getUTCDay()||7;t.setUTCDate(t.getUTCDate()+4-n);const y=new Date(Date.UTC(t.getUTCFullYear(),0,1));return t.getUTCFullYear()+'-W'+String(Math.ceil(((t-y)/864e5+1)/7)).padStart(2,'0')}
+/* one record per (inspection, garment): good = sample - affected pieces; acc = pieces with minor defects only; sec = pieces with critical/major defects */
+function trRecords(month,F,fr,to,per){
+ const [yy,mm]=month.split('-').map(Number),me=month+'-'+String(new Date(yy,mm,0).getDate()).padStart(2,'0');
+ let a=fr||month+'-01',b=to||me;
+ if(per==='month'){const s=new Date(yy,mm-6,1);a=fr||(s.getFullYear()+'-'+String(s.getMonth()+1).padStart(2,'0')+'-01')}
+ const rows=S.ins.filter(i=>['approved','rejected'].includes(i.status)&&(isMgr()||mine(i))&&String(i.date||'').slice(0,10)>=a&&String(i.date||'').slice(0,10)<=b&&msInC(F.customer,i.customer)&&msIn(F.model,i.model)&&msIn(F.inspector,i.inspectorName)&&msIn(F.po,String(i.orderNo||'').trim())&&msIn(F.ot,msOt(i)));
+ const out=[];
+ rows.forEach(i=>{const smp=num(i.sampleSize)||(i.aql?num(i.aql.sampleSize):0);if(!smp)return;const gl=garmentsOf(i.garmentType),dt=String(i.date).slice(0,10);
+  gl.forEach(g=>{if(Array.isArray(F.g)&&F.g.length&&!F.g.includes(g))return;
+   let sec=0,acc=0;const dep={};
+   (i.defs||[]).filter(d=>(d.garment||gl[0])===g).forEach(d=>{const p=num(d.pieces)||0;if(d.severity==='minor')acc+=p;else sec+=p;const k=(S.lang==='ar'?(d.deptAr||d.deptName):(d.deptName||d.deptAr))||L('Unspecified','غير محدد');dep[k]=(dep[k]||0)+p});
+   const s=Math.max(smp,sec+acc);
+   out.push({date:dt,id:i.id,g,smp:s,sec,acc,good:s-sec-acc,dep,bucket:per==='week'?trWeek(dt):per==='month'?dt.slice(0,7):''})})});
+ out.sort((x,y)=>x.date.localeCompare(y.date)||String(x.id).localeCompare(String(y.id)));
+ return{out,a,b}}
+const trKeys=(rs,per)=>per==='insp'?null:[...new Set(rs.map(r=>r.bucket))].sort();
+const trLabels=(rs,per,keys)=>per==='insp'?rs.map((_,i)=>String(i+1)):keys.map(k=>per==='week'?'W'+k.split('-W')[1]:k.slice(5)+'/'+k.slice(2,4));
+const trVals=(rs,per,keys,fn)=>per==='insp'?rs.map(r=>fn([r])):keys.map(k=>{const b=rs.filter(r=>r.bucket===k);return b.length?fn(b):null});
+function trLog(a){const pts=a.map((v,i)=>[Math.log(i+1),v]).filter(p=>p[1]!=null);if(pts.length<3)return a.map(()=>null);const mx=trAvg(pts.map(p=>p[0])),my=trAvg(pts.map(p=>p[1]));let nu=0,de=0;pts.forEach(p=>{nu+=(p[0]-mx)*(p[1]-my);de+=(p[0]-mx)*(p[0]-mx)});const b=de?nu/de:0,c=my-b*mx;return a.map((v,i)=>v==null?null:Math.max(0,Math.min(100,c+b*Math.log(i+1))))}
+function trSvg(o){
+ const W=360,H=210,L0=34,R0=352,T0=8,B0=176,n=Math.max(1,o.labels.length),ym=Math.max(5,o.ymax||100);
+ const X=i=>n>1?L0+i*(R0-L0)/(n-1):(L0+R0)/2,Y=v=>B0-Math.min(v,ym)/ym*(B0-T0),f1=v=>v.toFixed(1),step=ym>40?10:ym>20?5:ym>10?2:1;
+ let s='<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 '+W+' '+H+'" width="100%" style="display:block;direction:ltr" role="img">';
+ if(o.band)s+='<rect x="'+L0+'" y="'+f1(Y(o.band[1]))+'" width="'+(R0-L0)+'" height="'+f1(Y(o.band[0])-Y(o.band[1]))+'" fill="#e8f0da"/>';
+ for(let v=0;v<=ym;v+=step)s+='<line x1="'+L0+'" x2="'+R0+'" y1="'+f1(Y(v))+'" y2="'+f1(Y(v))+'" stroke="#d5dbe6" stroke-width="0.6"/><text x="'+(L0-4)+'" y="'+f1(Y(v)+3.5)+'" text-anchor="end" font-size="9.5" fill="#5b6679">'+v+'%</text>';
+ const st=Math.ceil(n/10);o.labels.forEach((l,i)=>{if(i%st===0||i===n-1)s+='<text x="'+f1(X(i))+'" y="'+(B0+14)+'" text-anchor="middle" font-size="9.5" fill="#5b6679">'+l+'</text>'});
+ o.series.forEach(sr=>{let d='',pen=false;const op=sr.op==null?1:sr.op;sr.vals.forEach((v,i)=>{if(v==null){pen=false;return}d+=(pen?'L':'M')+f1(X(i))+' '+f1(Y(v))+' ';pen=true});
+  s+='<path d="'+d+'" fill="none" stroke="'+sr.color+'" stroke-width="'+(sr.w||2)+'"'+(sr.dash?' stroke-dasharray="4 3"':'')+' opacity="'+op+'" stroke-linejoin="round"/>';
+  if(!sr.dash&&n<=14)sr.vals.forEach((v,i)=>{if(v!=null)s+='<circle cx="'+f1(X(i))+'" cy="'+f1(Y(v))+'" r="2.4" fill="'+sr.color+'" opacity="'+op+'"/>'})});
+ return s+'</svg>'}
+function trSpark(vals,color){const v=vals.filter(x=>x!=null);if(v.length<2)return'';const mn=Math.min(...v),mx=Math.max(...v),n=vals.length;let d='',pen=false;vals.forEach((x,i)=>{if(x==null){pen=false;return}d+=(pen?'L':'M')+(i*58/(n-1)).toFixed(1)+' '+(22-(x-mn)/(mx-mn||1)*20).toFixed(1)+' ';pen=true});return'<svg xmlns="http://www.w3.org/2000/svg" width="60" height="24" style="direction:ltr"><path d="'+d+'" fill="none" stroke="'+color+'" stroke-width="1.8"/></svg>'}
+const trChip=(d,badUp,th)=>{if(d==null)return h('span',{class:'trchip n'},'—');const w=badUp?d:-d,cls=w>th?'bad':w<-th?'ok':'n';return h('span',{class:'trchip '+cls},(d>th?'▲ ':d<-th?'▼ ':'■ ')+(d>0?'+':'')+d.toFixed(1))};
+const trLeg=a=>h('div',{class:'trleg'},a.map(([c,t,dash])=>h('span',{},h('i',{style:'display:inline-block;width:18px;height:0;border-top:2px '+(dash?'dashed ':'solid ')+c+';vertical-align:middle;margin-inline-end:5px'}),t)));
+const trTile=(label,val,tone)=>h('div',{class:'trtile '+(tone||'')},h('small',{},label),typeof val==='string'?h('b',{},val):val);
+const trSvgBox=svg=>{const b=h('div',{class:'trchart'});b.innerHTML=svg;return b};
+const trNote=()=>h('p',{class:'hint trnote'},L('Good = sample − affected pieces. Acceptable = pieces with minor defects only. 2nd choice = pieces with critical or major defects. Calculated from the pieces recorded per defect, so a piece with two defects is counted twice (a conservative estimate).','جيدة = العينة − القطع المتأثرة. مقبولة = قطع فيها عيوب بسيطة فقط. درجة تانية = قطع فيها عيب حرج أو رئيسي. بتتحسب من القطع المسجلة لكل عيب، فالقطعة اللي فيها عيبين بتتعد مرتين (تقدير محافظ).'));
+function trGarmentCard(g,rs,o){
+ const keys=trKeys(rs,o.per),labels=trLabels(rs,o.per,keys),mk=f=>trVals(rs,o.per,keys,b=>trPct(b,f)),good=mk(r=>r.good),acc=mk(r=>r.acc),sec=mk(r=>r.sec),d=trDelta(good),av=trAvg(good);
+ return h('section',{class:'trcard'},h('h3',{},(S.settings.factoryName||'')+' — '+gName(g)+' — '+o.month),
+  trSvgBox(trSvg({labels,ymax:100,band:[70,100],series:[{vals:acc,color:'#ef9f27'},{vals:good,color:'#1d9e75'},{vals:sec,color:'#e24b4a'},{vals:trLog(good),color:'#475569',dash:1,w:1.2}]})),
+  trLeg([['#1d9e75',L('Good pieces %','قطع جيدة %')],['#ef9f27',L('Acceptable pieces %','قطع مقبولة %')],['#e24b4a',L('2nd choice %','درجة تانية %')],['#475569',L('Trend (log)','خط الاتجاه (Log)'),1]]),
+  h('div',{class:'trtiles'},trTile(L('Avg good pieces','متوسط القطع الجيدة'),av==null?'—':av.toFixed(1)+'%'),trTile(L('Change vs start of period','التغير عن أول الفترة'),trChip(d,false,3)),trTile(L('Inspections','الفحوصات'),String(rs.length))))}
+function trCompareCard(gs,recs,o){
+ const per=o.per,keys=trKeys(recs,per),by=g=>recs.filter(r=>r.g===g),nmax=per==='insp'?Math.max(...gs.map(g=>by(g).length)):0;
+ const labels=per==='insp'?Array.from({length:nmax},(_,i)=>String(i+1)):trLabels(recs,per,keys);
+ const ser=gs.map((g,i)=>{const v=trVals(by(g),per,keys,b=>trPct(b,r=>r.good));while(v.length<labels.length)v.push(null);return{g,vals:v,color:TR_PAL[i%TR_PAL.length],d:trDelta(v),av:trAvg(v)}});
+ return h('section',{class:'trcard'},h('h3',{},L('Garment comparison — good pieces %','مقارنة الأنواع — القطع الجيدة %')),
+  trSvgBox(trSvg({labels,ymax:100,band:[70,100],series:ser.map(s=>({vals:s.vals,color:s.color}))})),
+  trLeg(ser.map(s=>[s.color,gName(s.g)])),
+  h('div',{class:'trrows'},ser.slice().sort((a,b)=>(b.av||0)-(a.av||0)).map(s=>h('div',{class:'trrow'},h('span',{class:'trdot',style:'background:'+s.color}),h('b',{class:'trname'},gName(s.g)),h('span',{class:'trlv'},s.av==null?'—':s.av.toFixed(1)+'%'),trChip(s.d,false,3)))))}
+function trDeptSection(g,rs,o){
+ const per=o.per,keys=trKeys(rs,per),labels=trLabels(rs,per,keys),tot=k=>rs.reduce((a,r)=>a+(r.dep[k]||0),0),names=[...new Set(rs.flatMap(r=>Object.keys(r.dep)))].sort((a,b)=>tot(b)-tot(a)).slice(0,9);
+ if(!names.length)return[h('p',{class:'hint'},L('No defects were recorded for this garment in this period.','لا توجد عيوب مسجلة لهذه القطعة في الفترة.'))];
+ const ds=names.map((k,i)=>{const vals=trVals(rs,per,keys,b=>trPct(b,r=>r.dep[k]||0)),v=vals.filter(x=>x!=null),t=Math.max(1,Math.floor(v.length/3));return{k,vals,color:TR_PAL[i%TR_PAL.length],dl:trDelta(vals),lv:v.length?trAvg(v.slice(-t)):0}});
+ const mx=Math.max(1,...ds.flatMap(d=>d.vals.filter(x=>x!=null))),ym=Math.max(5,Math.ceil(mx/5)*5),hl=o.hl;
+ const legend=h('div',{class:'trleg trlegbtn'},ds.map(d=>h('button',{type:'button',class:'trdl'+(hl===d.k?' on':''),onClick:()=>o.onHL&&o.onHL(d.k)},h('i',{class:'trdot',style:'background:'+d.color}),d.k)));
+ const chart=h('section',{class:'trcard'},h('h3',{},gName(g)+' — '+L('defect pieces % by department (down = better)','القطع المعيبة % لكل قسم (النزول = تحسن)')),trSvgBox(trSvg({labels,ymax:ym,series:ds.map(d=>({vals:d.vals,color:d.color,w:hl===d.k?3.2:1.9,op:!hl||hl===d.k?1:.15}))})),legend);
+ const w=ds.filter(d=>d.dl!=null).sort((a,b)=>b.dl-a.dl),worst=w[0],best=w[w.length-1];
+ const tiles=h('div',{class:'trtiles two'},
+  trTile(L('Most worsened','الأكتر تدهورًا'),worst&&worst.dl>.5?h('b',{},worst.k+'  +'+worst.dl.toFixed(1)):h('b',{},L('None','لا يوجد')),worst&&worst.dl>.5?'bad':''),
+  trTile(L('Most improved','الأكتر تحسنًا'),best&&best.dl<-.5?h('b',{},best.k+'  '+best.dl.toFixed(1)):h('b',{},L('None','لا يوجد')),best&&best.dl<-.5?'ok':''));
+ const rk=ds.slice().sort((a,b)=>b.lv-a.lv),rows=h('section',{class:'trcard'},h('h3',{},L('Departments ranked (worst → best)','ترتيب الأقسام (من الأسوأ للأحسن)')),h('div',{class:'trrows'},rk.map((d,i)=>{const sp=h('span',{class:'trspark'});sp.innerHTML=trSpark(d.vals,d.dl==null||Math.abs(d.dl)<=.5?'#888780':d.dl>0?'#E24B4A':'#1D9E75');
+  return h('div',{class:'trrow'+(hl===d.k?' on':''),onClick:()=>o.onHL&&o.onHL(d.k)},h('span',{class:'trno'},String(i+1)),h('b',{class:'trname'},d.k+(i===0&&rk.length>1?' · '+L('worst','الأسوأ'):i===rk.length-1&&rk.length>1?' · '+L('best','الأحسن'):'')),sp,h('span',{class:'trlv'},d.lv.toFixed(1)+'%'),trChip(d.dl,true,.5))})));
+ return[chart,tiles,rows]}
+function buildTrend(o){
+ const root=h('div',{class:'trpage',style:o.pdf?'width:794px;padding:28px;background:#fff;color:#111;box-sizing:border-box':'width:100%;max-width:794px;background:#fff;color:#111;padding:16px;box-sizing:border-box;border-radius:12px'});
+ const R=trRecords(o.month,o.F,o.from,o.to,o.per),recs=R.out,fl=v=>Array.isArray(v)?v.join(', '):v,perT={insp:L('Per inspection','بالفحوصات'),week:L('Per week','بالأسابيع'),month:L('Per month','بالشهور')}[o.per];
+ root.append(analysisReportHeader(o.mode==='dept'?L('DEPARTMENT TREND REPORT','تقرير اتجاه الأقسام'):L('QUALITY TREND REPORT','تقرير اتجاه الجودة'),[[L('Factory','المصنع'),S.settings.factoryName||'—'],[L('Period','الفترة'),fmtDate(R.a)+' – '+fmtDate(R.b)],[L('Group by','التجميع'),perT],[L('Customer','العميل'),fl(o.F.customer)||L('All customers','كل العملاء')],[L('Report date','تاريخ التقرير'),new Date().toLocaleDateString(S.lang==='ar'?'ar-EG':'en-GB')]]));
+ if(!recs.length){root.append(h('p',{class:'hint'},L('No completed inspections with a sample size in this period.','لا توجد فحوصات مكتملة بحجم عينة في هذه الفترة.')));return root}
+ root.append(trNote());
+ if(o.mode==='dept'){const rs=recs.filter(r=>r.g===o.g);if(!rs.length)root.append(h('p',{class:'hint'},L('No inspections for this garment in this period.','لا توجد فحوصات لهذه القطعة في الفترة.')));else root.append(...trDeptSection(o.g,rs,o))}
+ else{const gs=SINGLE.filter(g=>recs.some(r=>r.g===g));if(gs.length>1)root.append(trCompareCard(gs,recs,o));gs.forEach(g=>root.append(trGarmentCard(g,recs.filter(r=>r.g===g),o)))}
+ return root}
+async function makeElPdf(el){
+ if(!window.jspdf||!window.html2canvas)throw new Error('PDF library missing');
+ const pdf=new window.jspdf.jsPDF({unit:'mm',format:'a4',orientation:'portrait',compress:true}),stage=h('div',{class:'stage',style:'position:fixed;left:-12000px;top:0;width:794px;background:#fff'});document.body.append(stage);
+ try{stage.append(el);try{await document.fonts.ready}catch(e){}await new Promise(r=>setTimeout(r,100));
+  let y=10;
+  for(const c of [...el.children]){const cv=await window.html2canvas(c,{scale:2,backgroundColor:'#ffffff',useCORS:true,logging:false}),ih=cv.height/cv.width*190;if(y+ih>287&&y>10){pdf.addPage();y=10}pdf.addImage(cv.toDataURL('image/jpeg',.93),'JPEG',10,y,190,ih,undefined,'FAST');y+=ih+3}}
+ finally{stage.remove()}
+ return pdf.output('blob')}
 function vMonthly(){
   const today=new Date(),localMonth=`${today.getFullYear()}-${String(today.getMonth()+1).padStart(2,'0')}`;const m=h('input',{type:'month',value:localMonth}),wrap=h('div',{class:'stack'}),preview=h('div'),F={customer:[],model:[],inspector:[],po:[],ot:[],g:[]};
-  const options=(values,all)=>[h('option',{value:''},all),...values.map(v=>h('option',{value:v},v))];
+  let mode='report',per='insp',dsel='jacket',HL=null;
   const doneRows=()=>S.ins.filter(i=>['approved','rejected'].includes(i.status)&&(isMgr()||mine(i)));
   const customer=msBtn(L('Customer','العميل'),()=>customerList().map(c=>[c,c]),F.customer,()=>redraw()),po=msBtn('PO',()=>msOptsOf(doneRows(),'po'),F.po,()=>redraw()),model=msBtn(L('Model','الموديل'),()=>msOptsOf(doneRows(),'model'),F.model,()=>redraw()),inspector=msBtn(L('Inspector','المفتش'),()=>inspectorList().map(c=>[c,c]),F.inspector,()=>redraw()),otBtn=msBtn(L('Day type','نوع اليوم'),OT_OPTS,F.ot,()=>redraw()),gBtn=msBtn(L('Garment','القطعة'),()=>SINGLE.map(g=>[g,gName(g)]),F.g,()=>redraw());
-  const redraw=()=>{const page=monthlyPage(m.value,F);page.style.width='100%';page.style.maxWidth='794px';page.style.height='auto';page.style.minHeight='900px';page.style.padding='32px';page.style.boxSizing='border-box';preview.replaceChildren(page)};
-  const run=async(b,fn)=>{const t=b.textContent;b.disabled=true;b.textContent=L('Preparing…','جارٍ التجهيز…');try{await fn()}catch(e){alert(L('Export failed: ','فشل التصدير: ')+(e&&e.message||e))}b.disabled=false;b.textContent=t};
-  const download=pdfActions(()=>makeMonthlyPdf(monthlyPage(m.value,F),m.value),()=>pdfMonthlyFile(m.value,F));
+  const fr=h('input',{type:'date',onChange:()=>redraw()}),to=h('input',{type:'date',onChange:()=>redraw()});
+  const perSel=h('select',{onChange:e=>{per=e.target.value;HL=null;redraw()}},[['insp',L('Per inspection','بالفحوصات')],['week',L('Per week','بالأسابيع')],['month',L('Per month (last 6)','بالشهور (آخر ٦)')]].map(([v,t])=>h('option',{value:v},t)));
+  const gSel=h('select',{onChange:e=>{dsel=e.target.value;HL=null;redraw()}},SINGLE.map(g=>h('option',{value:g},gName(g))));
+  const gLab=h('label',{},L('Garment (departments)','القطعة (الأقسام)'),gSel),ctl=h('div',{class:'card filters trctl'},h('label',{},L('Group by','التجميع'),perSel),h('label',{},L('From date','من تاريخ'),fr),h('label',{},L('To date','إلى تاريخ'),to),gLab);
+  const modes=h('div',{class:'libchips trmodes'}),drawModes=()=>modes.replaceChildren(...[['report',L('Monthly report','التقرير الشهري')],['trend',L('Quality trend','اتجاه الجودة')],['dept',L('Departments','مقارنة الأقسام')]].map(([k,t])=>h('button',{type:'button',class:'libchip'+(mode===k?' on':''),onClick:()=>{mode=k;HL=null;redraw()}},t)));
+  const trendEl=pdf=>buildTrend({month:m.value,F,per,from:fr.value,to:to.value,g:dsel,hl:HL,mode,pdf,onHL:pdf?null:k=>{HL=HL===k?null:k;redraw()}});
+  const printBtn=h('button',{class:'btn',onClick:()=>pdfPrint(pdfMonthlyFile(m.value,F).replace(/\.pdf$/,''))},'🖨 '+L('Print','طباعة'));
+  const redraw=()=>{ctl.hidden=mode==='report';gLab.hidden=mode!=='dept';printBtn.hidden=mode!=='report';drawModes();
+    if(mode==='report'){const page=monthlyPage(m.value,F);page.style.width='100%';page.style.maxWidth='794px';page.style.height='auto';page.style.minHeight='900px';page.style.padding='32px';page.style.boxSizing='border-box';preview.replaceChildren(page)}
+    else preview.replaceChildren(trendEl(false))};
+  const download=pdfActions(()=>mode==='report'?makeMonthlyPdf(monthlyPage(m.value,F),m.value):makeElPdf(trendEl(true)),()=>mode==='report'?pdfMonthlyFile(m.value,F):pdfJoin(['AQL Inspection',pdfCust(F.customer),mode==='dept'?'Department Trends':'Quality Trends',m.value])+'.pdf');
   m.addEventListener('change',redraw);
-  wrap.append(h('div',{class:'card filters'},h('label',{},L('Report month','شهر التقرير'),m),customer,po,model,gBtn,inspector,otBtn,download,h('button',{class:'btn',onClick:()=>pdfPrint(pdfMonthlyFile(m.value,F).replace(/\.pdf$/,''))},'🖨 '+L('Print','طباعة'))),h('p',{class:'hint'},L('The report uses completed inspections only and reuses the exact factory logo and factory name configured for the inspection report. Filters are optional.','يعتمد التقرير على الفحوصات المكتملة فقط، ويستخدم نفس لوجو واسم المصنع المضبوطين في تقرير الفحص. الفلاتر اختيارية.')),preview);
+  wrap.append(modes,h('div',{class:'card filters'},h('label',{},L('Report month','شهر التقرير'),m),customer,po,model,gBtn,inspector,otBtn,download,printBtn),ctl,h('p',{class:'hint'},L('The report uses completed inspections only and reuses the exact factory logo and factory name configured for the inspection report. Filters are optional.','يعتمد التقرير على الفحوصات المكتملة فقط، ويستخدم نفس لوجو واسم المصنع المضبوطين في تقرير الفحص. الفلاتر اختيارية.')),preview);
   redraw();return wrap;
 }
 
@@ -893,12 +988,19 @@ function vCompare(){
 
 /* ---------- defect library ---------- */
 const LIB_DEPTS={
- jacket:[['fabric_lining','Fabric & Lining Defects','عيوب القماش والبطانة'],['lining_prep','Lining Preparation','تحضيرات البطانة'],['shell_prep','Shell Preparation','تحضيرات الشيل'],['sleeve_prep','Sleeve Preparation','تحضيرات الكم'],['assembly','Assembly','التجميع'],['ironing','Ironing','المكاوي'],['packing','Packing','التعبئة']],
+ jacket:[['fabric_lining','Fabric & Lining Defects','عيوب القماش والبطانة'],['lining_prep','Lining Preparation','تحضيرات البطانة'],['shell_prep','Shell Preparation','تحضيرات الجسم'],['sleeve_prep','Sleeve Preparation','تحضيرات الكم'],['assembly','Assembly','التجميع'],['ironing','Ironing','المكاوي'],['packing','Packing','التعبئة']],
  trousers:[['fabric_lining','Fabric & Lining Defects','عيوب القماش والبطانة'],['preparation','Preparation','التحضيرات'],['assembly','Assembly','التجميع'],['ironing','Ironing','المكاوي'],['packing','Packing','التعبئة']],
- vest:[['fabric_lining','Fabric & Lining Defects','عيوب القماش والبطانة'],['shell_prep','Shell Preparation','تحضيرات الشيل'],['lining_prep','Lining Preparation','تحضيرات البطانة'],['assembly','Assembly','التجميع'],['ironing','Ironing','المكاوي'],['packing','Packing','التعبئة']],
+ vest:[['fabric_lining','Fabric & Lining Defects','عيوب القماش والبطانة'],['lining_prep','Lining Preparation','تحضيرات البطانة'],['shell_prep','Shell Preparation','تحضيرات الجسم'],['assembly','Assembly','التجميع'],['ironing','Ironing','المكاوي'],['packing','Packing','التعبئة']],
  shorts:[['fabric_lining','Fabric & Lining Defects','عيوب القماش والبطانة'],['preparation','Preparation','التحضيرات'],['assembly','Assembly','التجميع'],['ironing','Ironing','المكاوي'],['packing','Packing','التعبئة']]
 };
-const libDeptLabel=(g,id)=>{const d=(LIB_DEPTS[g]||[]).find(x=>x[0]===id);return d?L(d[1],d[2]):L('Unassigned','غير مصنف')};
+/* the department list now lives in the library: custom list saved in settings.libDepts, defaults above */
+const libDepts=g=>{const c=S.settings&&S.settings.libDepts&&S.settings.libDepts[g];return Array.isArray(c)&&c.length?c:(LIB_DEPTS[g]||[])};
+const libDeptLabel=(g,id)=>{const d=libDepts(g).find(x=>x[0]===id);return d?L(d[1],d[2]):L('Unassigned','غير مصنف')};
+const libDeptName=d=>S.lang==='ar'?(d[2]||d[1]):(d[1]||d[2]);
+const deptOfLib=(l,g)=>{if(!l)return'';const st=l.departmentByGarment&&l.departmentByGarment[g];if(st)return st;const ids=libDepts(g).map(x=>x[0]);let id=inferLibDept(l,g);if(!ids.includes(id))id=/_prep$/.test(id)&&ids.includes('preparation')?'preparation':(ids.includes('assembly')?'assembly':(ids[0]||''));return id};
+const libDeptFields=(l,g)=>{const id=deptOfLib(l,g),d=libDepts(g).find(x=>x[0]===id);return d?{deptId:d[0],deptName:d[1],deptAr:d[2]}:{deptId:'',deptName:'',deptAr:''}};
+const bi=(en,ar)=>{const a=(S.lang==='ar'?[ar,en]:[en,ar]).filter(Boolean);return a.length>1&&norm(a[0])===norm(a[1])?a[0]:a.join(' · ')};
+async function saveLibDepts(g,list){S.settings.libDepts=S.settings.libDepts||{};S.settings.libDepts[g]=list;await DB.put('kv',S.settings);await audit('libdept_updated','settings',{garment:g});try{cloudAuto(true)}catch(e){}}
 const inferLibDept=(d,g)=>{const n=norm((d.nameEn||'')+' '+(d.nameAr||''));
  if(/iron|press|crease|shine|mark/.test(n))return'ironing';
  if(/fold|pack|polybag|carton/.test(n))return'packing';
@@ -917,51 +1019,95 @@ async function libAddToReport(l){
  if(!g)return{ok:false,text:L('This defect does not apply to the garment type of the open report.','هذا العيب لا ينطبق على نوع القطعة في التقرير المفتوح.')};
  const nm=S.lang==='ar'?(l.nameAr||l.nameEn):(l.nameEn||l.nameAr),ex=D.defs.find(x=>x.defectId===l.id&&x.garment===g);let n=1;
  if(ex){ex.pieces=(num(ex.pieces)||0)+1;ex.occurrences=(num(ex.occurrences)||0)+1;n=ex.occurrences}
- else{const d=deptsFor(g)[0];D.defs.push({id:'d_'+uid(8),garment:g,deptId:d?d.id:'',deptName:d?d.en:'',deptAr:d?d.ar:'',defectId:l.id,code:l.code,nameEn:l.nameEn,nameAr:l.nameAr,severity:l.severity,pieces:1,occurrences:1,description:'',photos:[],corrective:'',responsible:'',followUp:'none',reinspection:'',_open:false})}
+ else{D.defs.push({id:'d_'+uid(8),garment:g,...libDeptFields(l,g),defectId:l.id,code:l.code,nameEn:l.nameEn,nameAr:l.nameAr,severity:l.severity,pieces:1,occurrences:1,description:'',photos:[],corrective:'',responsible:'',followUp:'none',reinspection:'',_open:false})}
  const x=structuredClone(D);x.defs.forEach(d=>{delete d._open});if(x.status==='draft')x.status='in_progress';x.updatedAt=Date.now();
  await DB.put('inspections',x);D.status=x.status;D.updatedAt=x.updatedAt;dirty=false;await loadAll();
  return{ok:true,text:'✔ '+L('Added "'+nm+'" to the report ('+gName(g)+')'+(n>1?' — count '+n:''),'تمت إضافة «'+nm+'» للتقرير ('+gName(g)+')'+(n>1?' — العدد '+n:''))}}
 let LIB_F={g:'',dept:'',q:''},LIB_EDIT_SCROLL=null;
 function vLib(){
- if(LE){const e=LE.d;e.departmentByGarment=e.departmentByGarment||{};const tg=g=>{e.garments=e.garments.includes(g)?e.garments.filter(x=>x!==g):[...e.garments,g];if(e.garments.includes(g)&&!e.departmentByGarment[g])e.departmentByGarment[g]=inferLibDept(e,g)};
+ if(LE){const e=LE.d;e.departmentByGarment=e.departmentByGarment||{};const tg=g=>{e.garments=e.garments.includes(g)?e.garments.filter(x=>x!==g):[...e.garments,g];if(e.garments.includes(g)&&!e.departmentByGarment[g])e.departmentByGarment[g]=deptOfLib(e,g)};
   return h('div',{class:'card form'},h('h3',{},e.id?(S.lang==='ar'?e.nameAr:e.nameEn)||e.code:L('New defect','عيب جديد')),
    e.id&&e.updatedBy?h('p',{class:'hint'},L('Last edited by ','آخر تعديل بواسطة ')+e.updatedBy+(e.updatedAt?' · '+new Date(e.updatedAt).toLocaleString():'')):null,
    fld(L('English name','الاسم بالإنجليزية'),()=>e.nameEn,v=>e.nameEn=v),fld(L('Arabic name','الاسم بالعربية'),()=>e.nameAr,v=>e.nameAr=v,{dir:'rtl'}),
    h('label',{},L('Severity','التصنيف'),h('select',{value:e.severity,onChange:x=>e.severity=x.target.value},SEV.map(s=>h('option',{value:s,selected:e.severity===s},L(...sevL[s]))))),
    h('div',{class:'row wrap'},SINGLE.map(g=>h('label',{class:'chk'},h('input',{type:'checkbox',checked:e.garments.includes(g),onChange:()=>{tg(g);render()}}),gName(g))),h('label',{class:'chk'},h('input',{type:'checkbox',checked:e.active,onChange:x=>e.active=x.target.checked}),L('Active','مفعّل'))),
-   ...e.garments.map(g=>h('label',{class:'libdept-edit'},gName(g)+' — '+L('Department','القسم'),h('select',{value:e.departmentByGarment[g]||inferLibDept(e,g),onChange:x=>e.departmentByGarment[g]=x.target.value},(LIB_DEPTS[g]||[]).map(d=>h('option',{value:d[0]},L(d[1],d[2])))))),
+   ...e.garments.map(g=>h('label',{class:'libdept-edit'},gName(g)+' — '+L('Department','القسم'),h('select',{value:deptOfLib(e,g),onChange:x=>e.departmentByGarment[g]=x.target.value},libDepts(g).map(d=>h('option',{value:d[0]},L(d[1],d[2])))))),
    h('label',{},L('English description','الوصف بالإنجليزية'),h('textarea',{onInput:x=>e.descEn=x.target.value},e.descEn)),h('label',{},L('Arabic description','الوصف بالعربية'),h('textarea',{dir:'rtl',onInput:x=>e.descAr=x.target.value},e.descAr)),
    photoStrip(e.photos,i=>{e.photos.splice(i,1);render()},false,p=>{e.photos.push(p);render()}),LE.msg?h('p',{class:'err'},LE.msg):null,
    h('div',{class:'row'},h('button',{class:'btn p',onClick:saveDef},L('Save','حفظ')),h('button',{class:'btn',onClick:()=>{LE=null;render()}},L('Cancel','إلغاء'))))}
- const note=h('p',{class:'libnote'}),rc=id=>libActive()?D.defs.filter(x=>x.defectId===id).reduce((a,x)=>a+(num(x.occurrences)||1),0):0,chips=h('div',{class:'libchips'}),deptchips=h('div',{class:'libchips libdeptchips'}),box=h('div',{class:'liblist'}),cnt=h('p',{class:'hint',style:'margin:6px 2px 0'});
- const gs=SINGLE;
- const nm=d=>S.lang==='ar'?(d.nameAr||d.nameEn):(d.nameEn||d.nameAr),rank={critical:0,major:1,minor:2};
+ const note=h('p',{class:'libnote'}),rc=id=>libActive()?D.defs.filter(x=>x.defectId===id).reduce((a,x)=>a+(num(x.occurrences)||1),0):0,chips=h('div',{class:'libchips'}),crumb=h('div',{class:'libcrumb'}),box=h('div',{class:'liblist'}),cnt=h('p',{class:'hint',style:'margin:6px 2px 0'});
+ const gs=SINGLE,rank={critical:0,major:1,minor:2};
+ const nm=d=>S.lang==='ar'?(d.nameAr||d.nameEn):(d.nameEn||d.nameAr),sub=d=>S.lang==='ar'?d.nameEn:d.nameAr;
+ const sortD=(a,b)=>((rank[a.severity]??3)-(rank[b.severity]??3))||String(nm(a)).localeCompare(String(nm(b)));
+ const msg=(t,ok)=>{note.textContent=t;note.className='libnote '+(ok?'ok':'warn')};
+ const openAdd=()=>{const g=LIB_F.g,dp=LIB_F.dept;LIB_EDIT_SCROLL=captureScrollState();LE={d:{...blankDef(),garments:g?[g]:[...SINGLE],departmentByGarment:g&&dp&&dp!=='__none'?{[g]:dp}:{}}};render()};
+ const addDept=async()=>{const g=LIB_F.g;if(!g)return msg(L('Pick a garment type first (Jacket, Trousers, Vest or Shorts), then add the department.','اختر نوع القطعة أولاً (جاكيت أو بنطلون أو فيست أو شورت) ثم أضف القسم.'));
+  const ar=prompt(L('New department name in Arabic','اسم القسم الجديد بالعربي'));if(ar===null)return;const en=prompt(L('New department name in English','اسم القسم الجديد بالإنجليزي'));if(en===null)return;
+  if(!ar.trim()||!en.trim())return msg(L('Both the Arabic and English names are required.','الاسم العربي والإنجليزي مطلوبان.'));
+  const l=libDepts(g).map(x=>[...x]);if(l.some(x=>norm(x[2])===norm(ar)||norm(x[1])===norm(en)))return msg(L('A department with this name already exists.','يوجد قسم بنفس الاسم.'));
+  l.push(['c_'+uid(6),en.trim(),ar.trim()]);await saveLibDepts(g,l);LIB_F.dept='';msg('✔ '+L('Department added to ','تمت إضافة القسم إلى ')+gName(g),true);fill()};
+ const mvDept=async(g,i,dir)=>{const l=libDepts(g).map(x=>[...x]),j=i+dir;if(j<0||j>=l.length)return;[l[i],l[j]]=[l[j],l[i]];await saveLibDepts(g,l);fill()};
+ const renDept=async(g,i)=>{const l=libDepts(g).map(x=>[...x]),d=l[i];const ar=prompt(L('Department name in Arabic','اسم القسم بالعربي'),d[2]);if(ar===null)return;const en=prompt(L('Department name in English','اسم القسم بالإنجليزي'),d[1]);if(en===null)return;if(!ar.trim()||!en.trim())return msg(L('Both the Arabic and English names are required.','الاسم العربي والإنجليزي مطلوبان.'));d[1]=en.trim();d[2]=ar.trim();await saveLibDepts(g,l);fill()};
+ const delDept=async(g,i,n)=>{const l=libDepts(g).map(x=>[...x]),d=l[i];if(n>0)return msg(L('This department still has defects. Move or delete them first.','القسم فيه عيوب. انقلها أو امسحها أولاً.'));if(!confirm(L('Delete the department “'+d[1]+'”?','مسح القسم «'+d[2]+'»؟')))return;l.splice(i,1);await saveLibDepts(g,l);LIB_F.dept='';fill()};
+ const emptyCard=()=>h('div',{class:'card empty'},h('h2',{},L('No defects found','لا توجد عيوب')),h('p',{class:'hint'},L('Try another search or add a new defect.','جرّب بحثاً آخر أو أضف عيباً جديداً.')));
+ const defRow=(d,where)=>h('div',{class:'libitem sev-'+d.severity+(d.active?'':' off')},
+  h('div',{class:'libname'},h('b',{dir:'auto'},nm(d)),sub(d)?h('span',{class:'libsub',dir:'auto'},sub(d)):null,h('span',{class:'hint'},[where,d.active?'':L('inactive','غير مفعّل'),(d.photos&&d.photos.length)?'📷 '+d.photos.length:''].filter(Boolean).join(' · '))),
+  h('span',{class:'sevchip '+d.severity},L(...sevL[d.severity])),
+  h('button',{type:'button',class:'btn s libedit','aria-label':L('Edit','تعديل'),onClick:()=>{LIB_EDIT_SCROLL=captureScrollState();LE={d:structuredClone(d)};render()}},'✏️'),
+  h('button',{type:'button',class:'btn s d libdel','aria-label':L('Delete','مسح'),onClick:async()=>{if(!confirm(L('Delete the defect “'+nm(d)+'” from the library? Existing reports keep their own copy of it.','مسح العيب «'+nm(d)+'» من المكتبة؟ التقارير الموجودة بتحتفظ بنسختها منه.')))return;try{await DB.del('library',d.id);await audit('defect_deleted',d.id,{name:nm(d)});LIB_EDIT_SCROLL=captureScrollState();await loadAll();render();try{cloudAuto(true)}catch(x){}}catch(x){alert(L('Could not delete.','تعذر المسح.'))}}},'🗑'),
+  h('button',{type:'button',class:'btn s p libadd'+(libActive()?'':' dim'),onClick:async e=>{const b=e.currentTarget;b.disabled=true;try{const r=await libAddToReport(d);msg(r.text,r.ok);fill()}catch(x){msg(L('Error: ','خطأ: ')+((x&&x.message)||x))}finally{b.disabled=false}}},libActive()&&rc(d.id)?'×'+rc(d.id)+' ＋':'＋ '+L('Add','إضافة')));
  const fill=()=>{
   chips.replaceChildren(...[['',L('All','الكل')],...gs.map(g=>[g,gName(g)])].map(([g,lb])=>h('button',{type:'button',class:'libchip'+(LIB_F.g===g?' on':''),onClick:()=>{LIB_F.g=g;LIB_F.dept='';fill()}},lb)));
-  const defs=LIB_F.g?(LIB_DEPTS[LIB_F.g]||[]):[];
-  deptchips.hidden=!LIB_F.g;deptchips.replaceChildren(...defs.map(d=>h('button',{type:'button',class:'libchip libdeptchip'+(LIB_F.dept===d[0]?' on':''),onClick:()=>{LIB_F.dept=LIB_F.dept===d[0]?'':d[0];fill()}},L(d[1],d[2]))));
-  const r=S.lib.filter(d=>(!LIB_F.g||(d.garments||[]).includes(LIB_F.g))&&(!LIB_F.dept||(d.departmentByGarment&&d.departmentByGarment[LIB_F.g]||inferLibDept(d,LIB_F.g))===LIB_F.dept)&&norm(d.code+d.nameEn+d.nameAr).includes(norm(LIB_F.q))).sort((a,b)=>((rank[a.severity]??3)-(rank[b.severity]??3))||String(nm(a)).localeCompare(String(nm(b))));
-  cnt.textContent=r.length+' '+L('defects','عيب');
-  box.replaceChildren(...(r.length?r.map(d=>h('div',{class:'libitem sev-'+d.severity+(d.active?'':' off')},
-   h('div',{class:'libname'},h('b',{},nm(d)),h('span',{class:'hint'},[!LIB_F.g?(d.garments||[]).map(gName).join(' · '):LIB_F.g?libDeptLabel(LIB_F.g,(d.departmentByGarment&&d.departmentByGarment[LIB_F.g])||inferLibDept(d,LIB_F.g)):'',d.active?'':L('inactive','غير مفعّل'),(d.photos&&d.photos.length)?'📷 '+d.photos.length:''].filter(Boolean).join(' · '))),
-   h('span',{class:'sevchip '+d.severity},L(...sevL[d.severity])),
-   h('button',{type:'button',class:'btn s libedit','aria-label':L('Edit','تعديل'),onClick:()=>{LIB_EDIT_SCROLL=captureScrollState();LE={d:structuredClone(d)};render()}},'✏️'),
-   h('button',{type:'button',class:'btn s d libdel','aria-label':L('Delete','مسح'),onClick:async()=>{if(!confirm(L('Delete the defect “'+nm(d)+'” from the library? Existing reports keep their own copy of it.','مسح العيب «'+nm(d)+'» من المكتبة؟ التقارير الموجودة بتحتفظ بنسختها منه.')))return;try{await DB.del('library',d.id);await audit('defect_deleted',d.id,{name:nm(d)});LIB_EDIT_SCROLL=captureScrollState();await loadAll();render();try{cloudAuto(true)}catch(x){}}catch(x){alert(L('Could not delete.','تعذر المسح.'))}}},'🗑'),
-   h('button',{type:'button',class:'btn s p libadd'+(libActive()?'':' dim'),onClick:async e=>{const b=e.currentTarget;b.disabled=true;try{const r=await libAddToReport(d);note.textContent=r.text;note.className='libnote '+(r.ok?'ok':'warn');fill()}catch(x){note.textContent=L('Error: ','خطأ: ')+((x&&x.message)||x);note.className='libnote warn'}finally{b.disabled=false}}},libActive()&&rc(d.id)?'×'+rc(d.id)+' ＋':'＋ '+L('Add','إضافة')))):[h('div',{class:'card empty'},h('h2',{},L('No defects found','لا توجد عيوب')),h('p',{class:'hint'},L('Try another search or add a new defect.','جرّب بحثاً آخر أو أضف عيباً جديداً.')))]));
+  const g=LIB_F.g,q=norm(LIB_F.q),ds=g?libDepts(g):[],ids=ds.map(x=>x[0]),inG=S.lib.filter(d=>!g||(d.garments||[]).includes(g));
+  crumb.replaceChildren();
+  if(!g||q||LIB_F.dept){
+   let r=inG.filter(d=>!q||norm((d.nameEn||'')+(d.nameAr||'')).includes(q));
+   if(g&&LIB_F.dept&&!q){const dp=LIB_F.dept;r=r.filter(d=>dp==='__none'?!ids.includes(deptOfLib(d,g)):deptOfLib(d,g)===dp);const dd=ds.find(x=>x[0]===dp);
+    crumb.replaceChildren(h('button',{type:'button',class:'btn libback',onClick:()=>{LIB_F.dept='';fill()}},'‹ '+gName(g)+' — '+L('all departments','كل الأقسام')),h('div',{class:'libcrumbtitle'},dd?libDeptName(dd):L('Unassigned','غير مصنف')),dp==='__none'?null:h('button',{type:'button',class:'btn p libaddhere',onClick:openAdd},'＋ '+L('Add defect in this department','إضافة عيب في هذا القسم')))}
+   r.sort(sortD);cnt.textContent=r.length+' '+L('defects','عيب');
+   box.replaceChildren(...(r.length?r.map(d=>defRow(d,!g?(d.garments||[]).map(gName).join(' · '):(q?libDeptLabel(g,deptOfLib(d,g)):''))):[emptyCard()]));
+  }else{
+   cnt.textContent=gName(g)+' — '+ds.length+' '+L('departments','أقسام');
+   const cards=ds.map((d,i)=>{const n=inG.filter(x=>deptOfLib(x,g)===d[0]).length;return h('div',{class:'libdeptcard'},
+    h('button',{type:'button',class:'libdeptmain',onClick:()=>{LIB_F.dept=d[0];fill()}},h('span',{class:'libname'},h('b',{},libDeptName(d)),h('span',{class:'libsub',dir:'auto'},S.lang==='ar'?d[1]:d[2])),h('span',{class:'libcount'},n),h('span',{class:'libchev'},S.lang==='ar'?'‹':'›')),
+    h('div',{class:'libdeptacts'},h('button',{type:'button',class:'btn s','aria-label':'up',onClick:()=>mvDept(g,i,-1)},'↑'),h('button',{type:'button',class:'btn s','aria-label':'down',onClick:()=>mvDept(g,i,1)},'↓'),h('button',{type:'button',class:'btn s','aria-label':L('Rename','تعديل'),onClick:()=>renDept(g,i)},'✏️'),h('button',{type:'button',class:'btn s d','aria-label':L('Delete','مسح'),onClick:()=>delDept(g,i,n)},'🗑')))});
+   const unk=inG.filter(x=>!ids.includes(deptOfLib(x,g)));
+   if(unk.length)cards.push(h('div',{class:'libdeptcard'},h('button',{type:'button',class:'libdeptmain',onClick:()=>{LIB_F.dept='__none';fill()}},h('span',{class:'libname'},h('b',{},L('Unassigned','غير مصنف'))),h('span',{class:'libcount'},unk.length),h('span',{class:'libchev'},S.lang==='ar'?'‹':'›'))));
+   box.replaceChildren(...cards)}
  };
  fill();
- return h('div',{},h('div',{class:'libbar'},h('div',{class:'libsearch'},h('span',{},'🔍'),h('input',{value:LIB_F.q,placeholder:L('Search for a defect…','ابحث عن عيب…'),onInput:e=>{LIB_F.q=e.target.value;fill()}})),h('button',{class:'btn p',onClick:()=>{LIB_EDIT_SCROLL=captureScrollState();LE={d:{...blankDef(),garments:LIB_F.g?[LIB_F.g]:[...SINGLE],departmentByGarment:LIB_F.g&&LIB_F.dept?{[LIB_F.g]:LIB_F.dept}:{}}};render()}},'＋ '+L('Add defect','إضافة عيب'))),
+ const libPdfFile=()=>pdfJoin(['Defect Library',LIB_F.g?gName(LIB_F.g):'All Garments',new Date().toISOString().slice(0,10)])+'.pdf';
+ return h('div',{},h('div',{class:'libbar'},h('div',{class:'libsearch'},h('span',{},'🔍'),h('input',{value:LIB_F.q,placeholder:L('Search for a defect…','ابحث عن عيب…'),onInput:e=>{LIB_F.q=e.target.value;fill()}}))),
+  h('div',{class:'libacts'},h('button',{type:'button',class:'btn p',onClick:openAdd},'＋ '+L('Add defect','إضافة عيب')),h('button',{type:'button',class:'btn',onClick:addDept},'＋ '+L('Add department','إضافة قسم')),pdfActions(()=>makeLibPdf(),libPdfFile)),
   libActive()?h('div',{class:'libreport'},h('span',{},'📝 '+L('Adding to report: ','الإضافة إلى التقرير: ')+' '),h('b',{style:'flex:1'},(D.orderNo||L('New report','تقرير جديد'))+(D.customer?' · '+D.customer:'')),h('button',{type:'button',class:'btn s',onClick:async()=>{if(!S.ins.some(i=>i.id===D.id)){const x=structuredClone(D);x.defs.forEach(d=>{delete d._open});x.updatedAt=Date.now();await DB.put('inspections',x);dirty=false;await loadAll()}go('#/i/'+D.id)}},'↩ '+L('Back to report','العودة للتقرير'))):h('div',{class:'libreport off'},'ℹ️ '+L('Open an inspection draft to add defects to it from here.','افتح مسودة فحص لتضيف العيوب إليها من هنا.')),
-  note,chips,deptchips,cnt,box)}
+  note,chips,crumb,cnt,box)}
+/* library PDF: defects grouped by garment and department, Arabic + English side by side */
+async function makeLibPdf(){
+ if(!window.jspdf||!window.html2canvas)throw new Error('PDF library missing');
+ const gl=LIB_F.g?[LIB_F.g]:SINGLE,blocks=[],rank={critical:0,major:1,minor:2},cell='padding:4px 7px;border:1px solid #d7dee7;font-size:11px;';
+ gl.forEach(g=>{const ds=libDepts(g),ids=ds.map(x=>x[0]),items=S.lib.filter(d=>d.active!==false&&(d.garments||[]).includes(g));if(!items.length)return;
+  blocks.push(h('div',{style:'font-size:16px;font-weight:700;color:#1f4e79;margin:10px 0 4px;border-bottom:2px solid #1f4e79'},gName(g)));
+  const groups=ds.map(d=>[L(d[1],d[2]),items.filter(x=>deptOfLib(x,g)===d[0])]),rest=items.filter(x=>!ids.includes(deptOfLib(x,g)));if(rest.length)groups.push([L('Unassigned','غير مصنف'),rest]);
+  groups.forEach(([t,arr])=>{if(!arr.length)return;blocks.push(h('div',{style:'font-size:13px;font-weight:700;margin:8px 0 3px;background:#eaf1f8;padding:4px 7px'},t+' ('+arr.length+')'));
+   arr.slice().sort((a,b)=>((rank[a.severity]??3)-(rank[b.severity]??3))||String(a.nameEn).localeCompare(String(b.nameEn))).forEach(x=>blocks.push(h('div',{style:'display:flex'},h('div',{style:cell+'flex:1;direction:rtl;text-align:right'},x.nameAr||'—'),h('div',{style:cell+'flex:1;direction:ltr;text-align:left'},x.nameEn||'—'),h('div',{style:cell+'width:62px;text-align:center'},L(...sevL[x.severity])))))})});
+ const pages=[];for(let i=0;i<blocks.length;i+=34)pages.push(blocks.slice(i,i+34));
+ if(!pages.length)throw new Error(L('No defects to export.','لا توجد عيوب للتصدير.'));
+ const pdf=new window.jspdf.jsPDF({unit:'mm',format:'a4',orientation:'portrait',compress:true}),stage=h('div',{class:'stage',style:'position:fixed;left:-12000px;top:0;width:794px'});document.body.append(stage);
+ try{for(let p=0;p<pages.length;p++){
+  const page=h('div',{style:'width:794px;height:1123px;padding:36px 40px;box-sizing:border-box;background:#fff;color:#111;position:relative;direction:'+(S.lang==='ar'?'rtl':'ltr')},h('div',{style:'display:flex;justify-content:space-between;align-items:baseline;margin-bottom:6px'},h('b',{style:'font-size:20px;color:#1f4e79'},L('Defect Library','مكتبة العيوب')),h('span',{style:'font-size:11px;color:#475569'},(S.settings.factoryName||'')+' · '+new Date().toLocaleDateString())),...pages[p],h('div',{style:'position:absolute;bottom:18px;left:40px;right:40px;font-size:9px;color:#64748b;text-align:center'},(p+1)+' / '+pages.length));
+  stage.replaceChildren(page);try{await document.fonts.ready}catch(e){}await new Promise(r=>setTimeout(r,60));
+  const c=await window.html2canvas(page,{scale:2,backgroundColor:'#ffffff',useCORS:true,logging:false});if(p)pdf.addPage();pdf.addImage(c.toDataURL('image/jpeg',.93),'JPEG',0,0,210,297,undefined,'FAST')}}
+ finally{stage.remove()}
+ return pdf.output('blob')}
 async function saveDef(){const e=LE.d;
   if(!e.nameEn.trim()||!e.nameAr.trim()){LE.msg=L('Both the English and Arabic names are required.','الاسم الإنجليزي والعربي مطلوبان.');return render()}
   if(!e.garments.length){LE.msg=L('Select at least one garment type.','اختر نوع قطعة واحداً على الأقل.');return render()}
   const id=e.id||('N-'+Date.now().toString(36).toUpperCase().slice(-5)+uid(2).toUpperCase()),code=e.id?e.code:id;
   const dup=S.lib.find(d=>d.id!==id&&(norm(d.nameEn)===norm(e.nameEn)||norm(d.nameAr)===norm(e.nameAr)));if(dup){LE.msg=L('Looks like a duplicate of ','يبدو مكرراً للعيب ')+(S.lang==='ar'?dup.nameAr:dup.nameEn);return render()}
-  const me=(S.me&&S.me.name)||'';e.departmentByGarment=e.departmentByGarment||{};e.garments.forEach(g=>{if(!e.departmentByGarment[g])e.departmentByGarment[g]=inferLibDept(e,g)});
+  const me=(S.me&&S.me.name)||'';e.departmentByGarment=e.departmentByGarment||{};e.garments.forEach(g=>{if(!e.departmentByGarment[g])e.departmentByGarment[g]=deptOfLib(e,g)});
   await DB.put('library',{...e,id,code,updatedAt:Date.now(),createdAt:e.createdAt||Date.now(),createdBy:e.createdBy||me,updatedBy:me});await audit(e.id?'defect_updated':'defect_created',id);LE=null;await loadAll();render();try{cloudAuto(true)}catch(x){}}
 /* ---------- inspection form ---------- */
-const deptsFor=g=>{const l=(S.settings[g]||[]).filter(d=>d.active).map(d=>({...d}));Object.values(D.secs).forEach(s=>{if(s.garment===g&&!l.some(d=>d.id===s.deptId))l.push({id:s.deptId,en:s.nameEn,ar:s.nameAr})});return l};
+const deptsFor=g=>{const l=libDepts(g).map(d=>({id:d[0],en:d[1],ar:d[2],active:true}));Object.values(D.secs).forEach(s=>{if(s.garment===g&&!l.some(d=>d.id===s.deptId))l.push({id:s.deptId,en:s.nameEn,ar:s.nameAr})});(D.defs||[]).forEach(x=>{if(x.garment===g&&x.deptId&&!l.some(d=>d.id===x.deptId))l.push({id:x.deptId,en:x.deptName||'',ar:x.deptAr||x.deptName||''})});return l};
 const dnm=d=>S.lang==='ar'?d.ar||d.en:d.en;
 const getSec=(g,d)=>D.secs[g+'__'+d.id]||(D.secs[g+'__'+d.id]={garment:g,deptId:d.id,nameEn:d.en,nameAr:d.ar,status:'pending',inspected:'',notes:''});
 const garments=()=>garmentsOf(D.garmentType);
@@ -1030,10 +1176,10 @@ function vIns(){if(!D)return h('div',{class:'card empty'},h('h2',{},L('Inspectio
   const basicsEl=h('div',{class:'form basics'},custFillEl,prevSel,f(L('Order number','رقم الطلبية')+' *','orderNo'),h('div',{'data-live':'dup'},dupBanner()),f(L('Color','اللون'),'color'),sampleBox,rowsUI,h('label',{},L('General notes','ملاحظات عامة'),h('textarea',{onInput:e=>{D.notes=e.target.value;dt()}},D.notes)));
   /* defect table (the report's "Details of Defect Found" is the entry grid) */
   const libFor=g=>S.lib.filter(l=>l.active!==false&&(!l.garments||!l.garments.length||l.garments.includes(g)));
-  const us=usageMap(),dnm2=l=>S.lang==='ar'?(l.nameAr||l.nameEn):l.nameEn;
+  const us=usageMap(),dnm2=l=>bi(l.nameEn,l.nameAr);
   const defOptions=g=>{const lst=libFor(g),opt=l=>h('option',{value:l.id},dnm2(l)),top=lst.filter(l=>us[l.id]>0).sort((a,b)=>us[b.id]-us[a.id]).slice(0,8);
     return[h('option',{value:''},L('— choose defect —','— اختر العيب —')),top.length?h('optgroup',{label:'★ '+L('Most used','الأكثر استخداماً')},top.map(opt)):null,h('optgroup',{label:L('All defects (A–Z)','كل العيوب (أبجدياً)')},lst.slice().sort((a,b)=>dnm2(a).localeCompare(dnm2(b))).map(opt))]};
-  const selDef=(x,id)=>{const l=libOf(id);x.defectId=id;if(l){x.code=l.code;x.nameEn=l.nameEn;x.nameAr=l.nameAr;x.severity=l.severity}else x.severity=''};
+  const selDef=(x,id)=>{const l=libOf(id);x.defectId=id;if(l){x.code=l.code;x.nameEn=l.nameEn;x.nameAr=l.nameAr;x.severity=l.severity;const df=libDeptFields(l,x.garment);if(df.deptId)Object.assign(x,df)}else x.severity=''};
   const setDept=(x,id)=>{const d=deptsFor(x.garment).find(z=>z.id===id);x.deptId=id;x.deptName=d?d.en:'';x.deptAr=d?d.ar:''};
   const addDef=()=>{const g=gs[0],d=deptsFor(g)[0];D.defs.push({id:'d_'+uid(8),garment:g,deptId:d?d.id:'',deptName:d?d.en:'',deptAr:d?d.ar:'',defectId:'',pieces:1,occurrences:1,description:'',photos:[],corrective:'',responsible:'',followUp:'none',reinspection:'',severity:'',_open:false});dt();render()};
   const detailRow=x=>{const dl=deptsFor(x.garment);return h('tr',{class:'dtl'},h('td',{colspan:4},h('div',{class:'form'},
@@ -1649,7 +1795,7 @@ function pdfImpBuild(x,file){const notes=[],itemU=String(x.item||'').toUpperCase
  const ins={...newIns(),orderNo:x.poCustomer||x.salesOrder||'',customer:x.customer||'',model:x.model||'',garmentType:g,orderQty:x.orderQty||'',actualQty:x.actualQty||'',poCustomer:x.poCustomer||'',style:x.style||'',salesOrder:x.salesOrder||'',packingPct:x.packing||'',
   date:day+'T09:00',createdAt:new Date(day+'T09:00:00').getTime()||Date.now(),updatedAt:Date.now(),inspectorName:insp,createdBy:isMgr()?(mem?mem.id:(S.me?S.me.id:'')):(S.me?S.me.id:''),comment:x.comment||'',props:{...x.props},decisionNote:L('Imported from PDF report','مستورد من تقرير PDF'),history:[{at:Date.now(),by:(S.me&&S.me.name)||'',action:'imported_pdf'}]};
  let unk=0;const gOk=g==='suit'?['jacket','trousers']:[g];
- x.defects.forEach(df=>{const l=pdfImpDefMatch(df.name);if(!l)unk++;[['critical',df.c],['major',df.m],['minor',df.n]].forEach(([sev,c])=>{if(c>0)ins.defs.push({id:'d_'+uid(8),garment:(l&&(l.garments||[]).find(q=>gOk.includes(q)))||gOk[0],deptId:'',deptName:'',deptAr:'',defectId:l?l.id:'IMP-'+norm(df.name).slice(0,20),code:l?l.code:'',nameEn:l?l.nameEn:df.name,nameAr:l?l.nameAr:'',severity:sev,pieces:c,occurrences:c,description:'',photos:[],corrective:'',responsible:'',followUp:'none',reinspection:''})})});
+ x.defects.forEach(df=>{const l=pdfImpDefMatch(df.name);if(!l)unk++;[['critical',df.c],['major',df.m],['minor',df.n]].forEach(([sev,c])=>{if(c>0)ins.defs.push({id:'d_'+uid(8),garment:(l&&(l.garments||[]).find(q=>gOk.includes(q)))||gOk[0],...(l?libDeptFields(l,(l.garments||[]).find(q=>gOk.includes(q))||gOk[0]):{deptId:'',deptName:'',deptAr:''}),defectId:l?l.id:'IMP-'+norm(df.name).slice(0,20),code:l?l.code:'',nameEn:l?l.nameEn:df.name,nameAr:l?l.nameAr:'',severity:sev,pieces:c,occurrences:c,description:'',photos:[],corrective:'',responsible:'',followUp:'none',reinspection:''})})});
  if(unk)notes.push(L(unk+' defect name(s) not found in the library (kept as written).','عدد '+unk+' من أسماء العيوب غير موجود في المكتبة (تُرك كما كُتب).'));
  const sums=[0,0,0];x.defects.forEach(df=>{sums[0]+=df.c;sums[1]+=df.m;sums[2]+=df.n});if(x.tot&&(x.tot[0]!==sums[0]||x.tot[1]!==sums[1]||x.tot[2]!==sums[2]))notes.push(L('Defect counts do not match the report totals: check them.','أعداد العيوب لا تطابق إجمالي التقرير: راجعها.'));
  if(!/^\d+$/.test(String(x.orderQty||'')))notes.push(L('Quantity not read.','لم تُقرأ الكمية.'));if(!/^\d+$/.test(String(x.actualQty||'')))notes.push(L('Actual quantity not read.','لم تُقرأ الكمية الفعلية.'));if(!ins.orderNo)notes.push(L('Order number not read.','لم يُقرأ رقم الطلبية.'));
@@ -1895,11 +2041,6 @@ function vSettings(){const s=S.settings;SINGLE.forEach(g=>{s[g]=s[g]||[]});
   const saveRow=(k,check)=>{const msg=h('p',{class:'hint set-msg'},flash(k));
     return h('div',{class:'set-save'},h('button',{type:'button',class:'btn p',onClick:async()=>{const err=check?check():'';if(err){msg.className='err set-msg';msg.textContent=err;return}await persist(k)}},'💾 '+L('Save settings','حفظ الإعدادات')),msg)};
   const need=(v,en,ar)=>String(v||'').trim()?'':L(en,ar);
-  const tpl=g=>h('div',{class:'card form'},h('h3',{},gName(g)+' — '+L('departments','الأقسام')),
-    s[g].map((d,i)=>h('div',{class:'row wrap'},h('input',{value:d.en,placeholder:'English',onInput:e=>d.en=e.target.value}),h('input',{value:d.ar,dir:'rtl',placeholder:'العربية',onInput:e=>d.ar=e.target.value}),
-      h('label',{class:'chk'},h('input',{type:'checkbox',checked:d.active,onChange:e=>d.active=e.target.checked}),L('Active','مفعّل')),
-      h('button',{class:'btn s',onClick:()=>{if(i>0){[s[g][i-1],s[g][i]]=[s[g][i],s[g][i-1]];render()}}},'↑'),h('button',{class:'btn s',onClick:()=>{if(i<s[g].length-1){[s[g][i+1],s[g][i]]=[s[g][i],s[g][i+1]];render()}}},'↓'))),
-    h('button',{class:'btn s',onClick:()=>{s[g].push({id:'d_'+uid(6),en:'',ar:'',active:true});render()}},'+ '+L('Add department','إضافة قسم')));
   const acc=(key,icon,title,sub,build)=>{const open=SET_OPEN===key;
     return h('div',{class:'setsec'+(open?' open':'')},h('button',{type:'button',class:'sethead','aria-expanded':open?'true':'false',onClick:()=>{SET_OPEN=open?null:key;render()}},
       h('span',{class:'seticon'},icon),h('span',{class:'settxt'},h('b',{},title),sub?h('small',{},sub):null),h('span',{class:'setchev'},open?'▴':'▾')),
@@ -1928,7 +2069,6 @@ function vSettings(){const s=S.settings;SINGLE.forEach(g=>{s[g]=s[g]||[]});
     acc('cloud','☁️',L('My Cloud','سحابتي'),'',()=>[vCloud()]),
     acc('sync','🔄',L('Cloud database & sync','قاعدة البيانات السحابية والمزامنة'),'',()=>[cloudPanel()]),
     h('div',{class:'setdiv'},L('Other settings','إعدادات أخرى')),
-    acc('depts','🧩',L('Inspection departments','أقسام الفحص'),'',()=>[...SINGLE.map(tpl),saveRow('depts',()=>[...s.jacket,...s.trousers].some(d=>!d.en.trim()||!d.ar.trim())?L('Every department needs both names.','كل قسم يحتاج الاسمين.'):'')]),
     acc('backup','💾',L('Backup & restore','النسخ الاحتياطي والاستعادة'),'',()=>[h('p',{class:'warn'},L('Your data lives only in this browser on this device. Export a backup regularly (it includes photos) and keep the file somewhere safe.','بياناتك محفوظة فقط في هذا المتصفح على هذا الجهاز. صدّر نسخة احتياطية بانتظام (تشمل الصور) واحفظ الملف في مكان آمن.')),
       h('div',{class:'row wrap'},h('button',{class:'btn',onClick:exportAll},L('Export backup','تصدير نسخة')),h('button',{class:'btn',onClick:importAll},L('Restore from file','استعادة من ملف')))]))}
 function exportAll(){const b=new Blob([JSON.stringify({app:'aql-inspection',v:1,at:Date.now(),settings:S.settings,lib:S.lib,plans:S.plans,ins:S.ins,audit:S.audit,members:S.members,lists:S.lists,custs:S.custs||[]})],{type:'application/json'});const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download='aql-backup-'+new Date().toISOString().slice(0,10)+'.json';a.click();audit('backup_exported','all')}
