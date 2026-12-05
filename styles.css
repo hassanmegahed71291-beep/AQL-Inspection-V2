@@ -764,3 +764,19 @@ html[data-theme="dark"] .ua-toast{background:#121e30;color:#e7eef7}
 html[data-theme="dark"] .sp-tile,html[data-theme="dark"] .sp-note{background:#16263d;color:#e7eef7}
 html[data-theme="dark"] .sp-chip,html[data-theme="dark"] .sp-bar,html[data-theme="dark"] .sp-mini{background:#121e30;color:#e7eef7}
 html[data-theme="dark"] .sp-card.over{background:#2a1414}
+
+/* v26b: order form rows no longer overlap; Save / Delete stay pinned under the scrolling fields */
+.sp-sheetbody>*{flex:none}
+.ua-row.col{flex:none;min-height:0;justify-content:flex-start;align-items:stretch}
+.ua-row.col>span:first-child{flex:none}
+.ua-row.col input,.ua-row.col select,.ua-row.col textarea{width:100%;max-width:100%;box-sizing:border-box}
+.sp-sheetfoot{display:flex;flex-direction:column;gap:6px;padding-top:8px;border-top:1px solid var(--line)}
+.sp-sheetfoot:empty{display:none}
+.ua-toast{z-index:8000}
+.mssheet .libchips{flex-wrap:wrap}
+.sp-wrap .libchips{flex-wrap:wrap}
+
+/* v27: teach Uncle Aziz */
+.ua-lesson{display:flex;flex-direction:column;gap:6px}.ua-lph{font-size:17px;overflow-wrap:anywhere}
+.ua-bigbtn{min-height:54px;font-size:17px}
+.ua-teach details summary{min-height:40px;display:flex;align-items:center}
