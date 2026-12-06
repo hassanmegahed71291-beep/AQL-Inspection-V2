@@ -480,7 +480,7 @@ const UA_AV3='data:image/svg+xml;utf8,'+encodeURIComponent('<svg xmlns="http://w
 const UA_DEF={geminiMode:'always',name:'عم عزيز',avatar:'a1',avatarData:'',voice:'elder',voiceName:'',rate:1,speak:false,style:'egy',alertOn:true,alertAt:10,alertPer:'month',alertMin:3,reportOn:false,reportTime:'17:00',who:'managers',users:[],perms:{view:true,edit:true,pdf:true,cust:true}};
 const uaCfg=()=>{const u=(S.settings&&S.settings.uncle)||{};return{...UA_DEF,...u,perms:{...UA_DEF.perms,...(u.perms||{})},users:Array.isArray(u.users)?u.users:[]}};
 const uaName=()=>uaCfg().name||UA_DEF.name;
-const uaAllowed=()=>{if(!S.me)return false;if(isMgr())return true;const c=uaCfg();return c.who==='all'||(c.who==='custom'&&c.users.includes(S.me.id))};
+const uaAllowed=()=>!!S.me&&isMgr(); /* عم عزيز للمدير فقط دائمًا؛ إعدادات who القديمة لا تمنح المفتشين وصولًا */
 const uaAvatar=()=>{const c=uaCfg();return c.avatar==='custom'&&c.avatarData?c.avatarData:({a1:UA_AV1,a2:UA_AV2,a3:UA_AV3}[c.avatar]||UA_AV1)};
 const uaP=(eg,fm)=>uaCfg().style==='formal'&&fm?fm:eg;
 const uaFirst=()=>(String((S.me&&S.me.name)||'').trim().split(/\s+/)[0]||'')+'\u200F';
@@ -782,6 +782,47 @@ function vUncleTeach(){
   h('details',{class:'card'},h('summary',{style:'cursor:pointer;font-weight:700'},L('Understood out of the box','جاهز من الأساس')+' ('+UA_BUILTIN.length+')'),h('div',{class:'stack',style:'margin-top:8px'},UA_BUILTIN.map(([a,b])=>h('div',{class:'sp-note',dir:'auto'},'🗣 '+a+' ← '+b)))))}
 /* ---- Gemini (optional): understands the phrases the built-in engine does not. It only REWRITES the sentence into a command; the app itself computes every number.
         The API key lives in this browser only (never in the code, never synced). ---- */
+/* ---- AQL decision parser: extract only explicitly labelled values; never use Gemini to decide numbers ---- */
+function uaAqlDecision(raw){
+ const n=uaN(raw);
+ const hasAqlContext=/(\baql\b|عينه|عينة|مسموح|الحد المسموح|ac|لقيت|وجدت|عيوب)/i.test(n);
+ if(!hasAqlContext||/^(ايه هو|ما هو|يعني ايه|ما معنى|اشرح).*\baql\b/i.test(n))return null;
+ const num='([0-9]+(?:\\.[0-9]+)?)';
+ const get=(re)=>{const m=n.match(re);return m?Number(m[1]):null};
+ const sample=get(new RegExp('(?:حجم\\s*العينه|عدد\\s*العينه|العينه|sample(?:\\s*size)?)\\s*(?:هو\\s*)?(?:=|:)?\\s*'+num,'i'));
+ const allowed=get(new RegExp('(?:الحد\\s*المسموح|مسموح(?:\\s*(?:به|ب))?|\\bac\\b|acceptance\\s*(?:number|criteria)?)\\s*(?:هو\\s*)?(?:=|:|ب)?\\s*'+num,'i'));
+ const found=get(new RegExp('(?:لقيت|وجدت|اكتشفت|الموجود|عدد\\s*العيوب|العيوب\\s*المكتشفه|found)\\s*(?:هو\\s*)?(?:=|:)?\\s*'+num,'i'));
+ const aql=get(new RegExp('\\baql\\s*(?:level\\s*)?(?:=|:)?\\s*'+num,'i'));
+ if(sample===null&&allowed===null&&found===null)return null;
+ const fmt=v=>v===null?'غير مذكور':String(v);
+ const lines=['بيانات القرار اللي فهمتها:', '• مستوى AQL: '+fmt(aql), '• حجم العينة: '+fmt(sample), '• الحد المسموح (Ac): '+fmt(allowed), '• العيوب المكتشفة: '+fmt(found)];
+ if(allowed===null||found===null){
+  const missing=[];if(allowed===null)missing.push('الحد المسموح (Ac)');if(found===null)missing.push('عدد العيوب اللي اتلاقت');
+  return uaReply(lines.join('\n')+'\n\nمحتاج منك توضح '+missing.join(' و')+' عشان أديك قرار صحيح. مش هفترض أي رقم ناقص.');
+ }
+ if(!Number.isFinite(allowed)||!Number.isFinite(found)||allowed<0||found<0||(sample!==null&&sample<=0))return uaReply('فيه رقم غير منطقي في القيم اللي كتبتها. راجع الأرقام وابعتها تاني.');
+ const reject=found>allowed,delta=Math.abs(found-allowed);
+ lines.push('• القرار: '+(reject?'رفض العينة':'قبول العينة'));
+ lines.push(reject?'السبب: عدد العيوب ('+found+') أكبر من الحد المسموح ('+allowed+') بمقدار '+delta+'.':'السبب: عدد العيوب ('+found+') لا يتجاوز الحد المسموح ('+allowed+').');
+ return uaReply(lines.join('\n'));
+}
+function uaIsKnowledgeQuestion(n){
+ const concept=/^(ايه هو|ما هو|يعني ايه|اشرح|عرفني|ما اهميه|ايه اهميه|ما المقصود|ما معنى|ليه|لماذا)/.test(n);
+ const appData=/(كام فحص|عدد الفحوص|تقرير|عميل|مفتش|اوردر|طلبية|الشحن|النهارده عندي|اليوم عندي|زارا حصل|حصل مع)/.test(n);
+ return concept&&!appData;
+}
+async function uaGeminiGeneral(raw){
+ const history=uaLoad().slice(-9).filter((m,i,a)=>m&&m.t&&!(i===a.length-1&&m.r==='u'&&String(m.t).trim()===raw)).slice(-8).map(m=>(m.r==='u'?'المستخدم: ':'عم عزيز: ')+String(m.t).slice(0,500)).join('\n');
+ const sys=`أنت عم عزيز، مساعد محادثة ذكي يتحدث بالعامية المصرية الطبيعية، ودود وواضح ويشرح بالتفصيل المناسب. أجب عن المعرفة العامة والعلوم والثقافة والأسئلة المهنية والجودة وAQL من معرفتك العامة، ولا تحصر نفسك في الأسئلة الشائعة أو بيانات التطبيق. اسأل سؤال توضيح واحدًا فقط إذا كان المقصود غامضًا فعلًا. مهم جدًا: لا تخترع أبدًا بيانات داخل MEYAR مثل عدد الفحوص أو أسماء العملاء أو نتائج المفتشين أو التقارير. إذا كان السؤال يحتاج بيانات حية من MEYAR فأرجع kind=app_data دون محاولة تخمينها. إذا كان السؤال قرار AQL يعتمد على أرقام المستخدم، لا تغيّر الأرقام ولا تستنتج Ac من نفسك؛ أرجع kind=decision_missing إذا كانت القيم غير واضحة. أجب بصيغة JSON فقط: {"kind":"general"|"quality"|"app_data"|"clarify","answer":"نص الرد"}. لا تذكر أنك Gemini.`;
+ try{
+  const out=await uaGeminiCall((history?'سياق المحادثة القريب:\n'+history+'\n':'')+'رسالة المستخدم الحالية: '+raw,sys,1200);
+  const j=JSON.parse(String(out).replace(/^\s*```(?:json)?/i,'').replace(/```\s*$/,'').trim());
+  if(j&&['general','quality','clarify'].includes(j.kind)&&typeof j.answer==='string'&&j.answer.trim())return uaReply(j.answer.trim());
+  if(j&&j.kind==='app_data')return uaReply('السؤال ده محتاج بيانات فعلية من MEYAR، ومش هخمنها. وضّحلي العميل أو رقم الأوردر والفترة اللي تقصدها، أو اسألني بصيغة تانية عن الفحص المطلوب.');
+  if(j&&j.kind==='decision_missing')return uaReply('خليني أتأكد من الأرقام الأول. اكتبلي حجم العينة والحد المسموح Ac وعدد العيوب اللي اتلاقت، وكل رقم جنب اسمه.');
+  return null;
+ }catch(e){return null}
+}
 const UA_GEMINI_MODEL='gemini-3.5-flash-lite';
 const uaGKey=()=>String(LS.get('ua_gkey')||'').trim();
 let UA_G_COOL=0,UA_G_NOTE='',UA_G_CODE='';
@@ -850,23 +891,13 @@ async function uaGeminiAsk(raw){
 
 function uaGeminiTag(r,cmd,raw){r.text+='\n🤖 فهمتها كده: «'+cmd+'»';if(uaCanTeach())r.chips=[...(r.chips||[]),{t:'🎓 احفظ الفهم ده',teach:raw,meaning:cmd}];return r}
 const uaTrivial=n=>{const k=uaIntent({n,toks:n.split(' ').filter(Boolean),has:uaMkHas(n),ref:uaRef(n),per0:null,f:{},rawField:null});return['thanks','greet','help','faq'].includes(k)};
-/* General knowledge is answered by Gemini; MEYAR figures remain computed only from local app data. */
-async function uaGeminiGeneral(raw){
- const sys=`أنت عم عزيز، مساعد مصري ودود وعملي داخل تطبيق MEYAR لمراقبة جودة الملابس. أجب عن الأسئلة العامة خارج بيانات التطبيق بشرح واضح ومفيد وبالعامية المصرية، ويمكنك التفصيل عند الحاجة. لا تدّعِ أنك قرأت بيانات التطبيق ولا تخترع أرقام فحوصات أو أسماء عملاء أو نتائج. إذا كان السؤال عن عدد فحوصات أو تقرير أو عميل أو مفتش أو إحصائية داخل MEYAR، أرجع فقط JSON بالشكل {"kind":"app_data","answer":""}. إذا كان السؤال العام واضحًا أرجع JSON بالشكل {"kind":"general","answer":"..."}. إذا كان سؤال قرار حسابي، اشرح المنطق والقرار بوضوح، ولا تخترع حدود AQL غير المذكورة. استخدم العربية المصرية. JSON فقط.`;
- try{const rawOut=await uaGeminiCall(raw,sys,900);const j=JSON.parse(String(rawOut).replace(/^\s*```(?:json)?/i,'').replace(/```\s*$/,'').trim());if(j&&j.kind==='general'&&typeof j.answer==='string'&&j.answer.trim())return uaReply(j.answer.trim());return null}catch(e){return null}
-}
-function uaAqlDecision(raw){
- const n=uaN(raw);if(!/(عينه|عينة|aql|مسموح|الحد المسموح)/.test(n)||!/(لقيت|وجدت|عيب|عيوب|موجود)/.test(n))return null;
- const nums=(n.match(/[0-9]+(?:\.[0-9]+)?/g)||[]).map(Number);if(nums.length<3)return null;
- const sample=nums[0],allowed=nums[1],found=nums[2];if(!(sample>0&&allowed>=0&&found>=0))return null;
- const verdict=found>allowed?'ارفض':'اقبل';return uaReply(verdict+' يا ريس، لأن العينة '+sample+' قطعة، والحد المسموح '+allowed+'، واللي اتلاقى '+found+'. '+(found>allowed?'العيوب زادت عن الحد المسموح بـ '+(found-allowed)+'، فالعينة مرفوضة.':'العيوب في حدود المسموح، فالعينة مقبولة حسب الأرقام اللي ذكرتها.'));
-}
-/* Route greetings, decisions, app-data queries and general questions to the right brain. */
+/* One conversational front end, with separate trusted sources: MEYAR DB for app facts, Gemini for language/general knowledge, deterministic code for AQL decisions. */
 async function uaHandle(raw0,opts){
  opts=opts||{};const raw=String(raw0==null?'':raw0).trim(),n=uaN(raw);let note='',code='';
  const decision=uaAqlDecision(raw);if(decision)return decision;
- const asksConcept=/^(ايه هو|ما هو|يعني ايه|اشرح|عرفني|ما اهميه|ايه اهميه|ما المقصود|ما معنى)/.test(n)&&!/(تقرير|فحص|عميل|مفتش|اوردر|النهارده|اليوم)/.test(n);
- if(asksConcept&&!opts.noGemini&&!opts.preview&&uaGeminiReady()){const general=await uaGeminiGeneral(raw);if(general)return general}
+ if(uaIsKnowledgeQuestion(n)&&!opts.noGemini&&!opts.preview&&uaGeminiReady()){
+  const answer=await uaGeminiGeneral(raw);if(answer)return answer;
+ }
  if(n&&!opts.noGemini&&!opts.preview&&uaGeminiReady()&&uaCfg().geminiMode!=='fallback'&&!(UA_PEND&&(UA_YES.test(n)||UA_NO.test(n)))&&!(!opts.noLesson&&uaLessonFor(n))&&!uaTrivial(n)){
   const g=await uaGeminiAsk(raw);opts={...opts,gTried:true};
   if(g&&g.command&&uaN(g.command)!==n){const r2=await uaLocal(g.command,{noLesson:true,noGemini:true,gTried:true});if(r2&&!r2.unknown)return uaGeminiTag(r2,g.command,raw)}
@@ -874,12 +905,11 @@ async function uaHandle(raw0,opts){
   note=(g&&g.note)||'';code=UA_G_CODE;
  }
  const r=await uaLocal(raw0,opts);
- if(r&&r.unknown&&!opts.noGemini&&!opts.preview&&uaGeminiReady()&&uaCfg().geminiMode!=='fallback'&&!uaTrivial(n)){
-  const general=await uaGeminiGeneral(raw);if(general)return general;
+ if(r&&r.unknown&&!opts.noGemini&&!opts.preview&&uaGeminiReady()&&!uaTrivial(n)){
+  const answer=await uaGeminiGeneral(raw);if(answer)return answer;
  }
  if(note&&r&&(r.unknown||(code==='badkey'&&LS.get('ua_gwarn')!==spToday()))){if(code==='badkey')LS.set('ua_gwarn',spToday());r.text+='\n⚠️ '+note}
  return r}
-
 /* ---- actions that change data (always confirmed first) ---- */
 function uaAsk(desc,exec){UA_PEND={at:Date.now(),exec};return uaReply(desc+'\n'+uaP('أأكد؟ (قول "أكد" أو "لا")','هل أؤكد؟ (اكتب "أكد" أو "لا")'),{confirm:true})}
 async function uaExec(){const p=UA_PEND;UA_PEND=null;try{return uaReply(await p.exec())}catch(e){return uaReply('معرفتش أنفذ: '+((e&&e.message)||e))}}
@@ -973,7 +1003,7 @@ function vUncle(){
  const draw=()=>{const a=uaLoad();box.replaceChildren(...a.map((m,i)=>bub(m,i===a.length-1)));const last=a[a.length-1];chipsEl.replaceChildren(...((last&&last.chips)||(a.length<=1?['حلل عيوب النهاردة','لخصلي اليوم','اعملي تقرير اليوم','نسبة الرفض الشهر ده']:[])).map(ch=>{const o=typeof ch==='string'?{t:ch,cmd:ch}:ch;return h('button',{type:'button',class:'ua-chip',onClick:()=>{if(o.teach){uaTeachEdit(null,{phrase:o.teach,meaning:o.meaning,onSaved:()=>send(o.teach)});return}if(o.fill){input.value=o.fill;input.focus();return}uaLearn(o.cmd);send(o.cmd)}},o.t)}));requestAnimationFrame(()=>{try{box.scrollTop=box.scrollHeight}catch(e){}})};
  let busy=false;
  const send=async text=>{text=String(text||'').trim();if(!text||busy)return;busy=true;input.value='';uaPush({r:'u',t:text});try{const r=await uaHandle(text),m={r:'a',t:r.text};if(r.pdf)m.pdf=r.pdf;if(r.open)m.open=r.open;if(r.confirm)m.confirm=true;if(r.chips)m.chips=r.chips;uaPush(m);uaSpeak(r.text)}catch(e){uaPush({r:'a',t:'حصلت مشكلة: '+((e&&e.message)||e)})}busy=false};
- if(!uaLoad().length)uaPush({r:'a',t:uaP('مساء النور يا ريس! أنا '+uaName()+'. اسألني عن الجودة أو أي معلومة عامة، واسألني عن بيانات MEYAR وأنا أجيبك من التطبيق.','أهلاً '+uaFirst()+'. أنا '+uaName()+'. أساعدك في المعرفة العامة وبيانات MEYAR.')});
+ if(!uaLoad().length)uaPush({r:'a',t:uaP('مساء النور يا ريس! أنا '+uaName()+'. اسألني في الجودة أو أي موضوع عام، واسألني عن بيانات MEYAR وأنا أجيبك من التطبيق.','أهلاً '+uaFirst()+'. أنا '+uaName()+'. أساعدك في المعرفة العامة وبيانات MEYAR.')});
  const root=h('div',{class:'ua-wrap'},
   h('div',{class:'ua-head card'},h('div',{class:'ua-hname'},h('b',{},uaName()),h('small',{},h('i',{class:'ua-dot'}),L('Smart assistant • online','المساعد الذكي • متصل الآن'))),h('div',{class:'ua-hbtns'},uaCanTeach()?h('button',{type:'button',class:'btn s','aria-label':L('Teach','علّم عم عزيز'),title:L('Teach '+uaName(),'علّم '+uaName()),onClick:()=>go('#/uncle/teach')},'🎓'):null,h('button',{type:'button',class:'btn s','aria-label':L('Clear chat','مسح المحادثة'),title:L('Clear chat','مسح المحادثة'),onClick:()=>{if(confirm(L('Clear this chat?','مسح المحادثة دي؟'))){UA_PEND=null;uaSave([]);vRefresh()}}},'🗑'),isMgr()?h('button',{type:'button',class:'btn s','aria-label':L('Assistant settings','إعدادات المساعد'),title:L('Assistant settings','إعدادات المساعد'),onClick:()=>go('#/uncle/settings')},'⚙'):null)),
   h('div',{class:'ua-hello card'},h('img',{class:'ua-avatar',src:uaAvatar(),alt:uaName()}),h('div',{class:'ua-htxt'},h('h2',{},uaP('أهلاً يا '+uaFirst()+' 👋','مرحباً '+uaFirst()+' 👋')),h('p',{},uaP('اسألني أي حاجة عن الجودة والفحوصات.','جاهز لتحليل الجودة واتخاذ أفضل قرار.')))),
@@ -1015,7 +1045,7 @@ function vUncleSettings(){
   sec(L('Gemini (optional)','ربط Gemini (اختياري)'),h('label',{class:'ua-row col'},h('span',{},L('Put your Gemini API key here','حط مفتاح Gemini API هنا')),gk,h('small',{class:'hint'},L('Model: '+UA_GEMINI_MODEL+' · Create a key from Google AI Studio. The key stays in this browser only: it is not saved with the app data and not synced.','الموديل: '+UA_GEMINI_MODEL+' · اعمل المفتاح من Google AI Studio. المفتاح بيتحفظ في المتصفح ده بس: مش بيتخزن مع بيانات التطبيق ومش بيتزامن.'))),gst,h('div',{class:'row wrap'},h('button',{type:'button',class:'btn s p',onClick:gSave},'💾 '+L('Save key','حفظ المفتاح')),h('button',{type:'button',class:'btn s',onClick:gTest},'🧪 '+L('Test the key','جرّب المفتاح')),h('button',{type:'button',class:'btn s',onClick:()=>{gk.type=gk.type==='password'?'text':'password'}},'👁'),h('button',{type:'button',class:'btn s d',onClick:()=>{gk.value='';gSave()}},'🗑 '+L('Remove','مسح'))),h('label',{class:'ua-row col'},h('span',{},L('When to use Gemini','متى يستخدم Gemini')),sel([['always',L('For every question (understands more)','لكل سؤال (بيفهم أكتر)')],['fallback',L('Only when the built-in engine does not understand (fewer requests)','لما المحرك العادي مايفهمش بس (طلبات أقل)')]],()=>d.geminiMode||'always',v=>d.geminiMode=v)),gcnt,h('p',{class:'hint'},L('Gemini only rewrites your sentence into a command (your question, plus customer, inspector and department names, are sent to Google); the app still computes every number itself. Without a key everything keeps working with the built-in engine. On the free plan Google may use what is sent to improve its products.','Gemini بيحوّل جملتك لأمر بس (بيتبعت لـ Google سؤالك وأسماء العملاء والمفتشين والأقسام)، والأرقام كلها التطبيق هو اللي بيحسبها. من غير مفتاح كل حاجة بتشتغل بالمحرك العادي. في الخطة المجانية Google ممكن تستخدم اللي بيتبعت لتحسين منتجاتها.'))),
   sec(L('Questions I did not understand','أسئلة ما فهمتهاش'),h('p',{class:'hint'},L('Phrases the assistant could not understand (kept on this device). Send them to be added.','جمل مفهمهاش عم عزيز (محفوظة على الجهاز ده). ابعتها عشان تتضاف.')),unkBox,h('div',{class:'row wrap'},h('button',{type:'button',class:'btn s',onClick:async()=>{try{await navigator.clipboard.writeText(uaUnknown().join('\n'));msg.textContent='✔ '+L('Copied.','تم النسخ.');msg.className='libnote ok'}catch(e){msg.textContent=L('Could not copy.','تعذر النسخ.');msg.className='libnote warn'}}},'📋 '+L('Copy','نسخ')),h('button',{type:'button',class:'btn s',onClick:()=>{LS.set('ua_unknown','[]');drawUnk()}},'🗑 '+L('Clear list','مسح القايمة')),h('button',{type:'button',class:'btn s',onClick:()=>{LS.set('ua_learn','{}');msg.textContent='✔ '+L('Learned choices cleared.','اتمسح اللي اتعلمه.');msg.className='libnote ok'}},L('Forget what I learned','انسى اللي اتعلمته')))),
   sec(L('Alerts & reports','التنبيهات والتقارير'),row(L('Alert when rejection rate is high','نبّهني لما نسبة الرفض تعلى'),chk(()=>d.alertOn,v=>d.alertOn=v)),row(L('Alert above (%)','نبّه لو أكتر من (%)'),numI(()=>d.alertAt,v=>d.alertAt=v,1,100,1)),row(L('Measured over','تتحسب على'),sel([['day',L('Today','اليوم')],['week',L('This week','الأسبوع')],['month',L('This month','الشهر')]],()=>d.alertPer,v=>d.alertPer=v)),row(L('Minimum inspections before alerting','أقل عدد فحوصات قبل التنبيه'),numI(()=>d.alertMin,v=>d.alertMin=v,1,99,1)),row(L('Send the daily report','يبعتلي تقرير اليوم'),chk(()=>d.reportOn,v=>d.reportOn=v)),row(L('Report time','وقت التقرير'),(()=>{const e=h('input',{type:'time',onChange:x=>d.reportTime=x.target.value});e.value=d.reportTime;return e})()),h('button',{type:'button',class:'btn s',onClick:async()=>{try{await Notification.requestPermission()}catch(e){}notif.textContent=('Notification' in window?(L('Browser notifications: ','إشعارات المتصفح: ')+Notification.permission):'')}},'🔔 '+L('Allow browser notifications','اسمح بإشعارات المتصفح')),notif,h('p',{class:'hint'},L('Alerts and the daily report appear while the app is open. This free setup has no server, so nothing is sent when the app is closed.','التنبيهات وتقرير اليوم بتظهر والتطبيق مفتوح. الإعداد المجاني مفيهوش سيرفر، فمفيش حاجة بتتبعت والتطبيق مقفول.'))),
-  sec(L('Permissions','الصلاحيات'),row(L('Can read the app data','يقدر يقرأ بيانات التطبيق'),chk(()=>d.perms.view,v=>d.perms.view=v)),row(L('Can edit reports (after confirmation)','يقدر يعدّل التقارير (بعد التأكيد)'),chk(()=>d.perms.edit,v=>d.perms.edit=v)),row(L('Can edit customers (after confirmation)','يقدر يعدّل العملاء (بعد التأكيد)'),chk(()=>d.perms.cust,v=>d.perms.cust=v)),row(L('Can create PDF reports','يقدر يعمل تقارير PDF'),chk(()=>d.perms.pdf,v=>d.perms.pdf=v)),row(L('Who can talk to the assistant','مين يقدر يكلّمه'),who),users),
+  sec(L('Permissions','الصلاحيات'),h('p',{class:'hint'},L('Uncle Aziz is restricted to managers only. Inspectors cannot open the assistant, even if older access settings were set to all members.','عم عزيز متاح للمدير فقط. المفتشون لا يمكنهم فتح المساعد حتى لو كانت إعدادات الوصول القديمة تسمح لكل الأعضاء.')),row(L('Can read the app data','يقدر يقرأ بيانات التطبيق'),chk(()=>d.perms.view,v=>d.perms.view=v)),row(L('Can edit reports (after confirmation)','يقدر يعدّل التقارير (بعد التأكيد)'),chk(()=>d.perms.edit,v=>d.perms.edit=v)),row(L('Can edit customers (after confirmation)','يقدر يعدّل العملاء (بعد التأكيد)'),chk(()=>d.perms.cust,v=>d.perms.cust=v)),row(L('Can create PDF reports','يقدر يعمل تقارير PDF'),chk(()=>d.perms.pdf,v=>d.perms.pdf=v))),
   h('div',{class:'row'},save),msg)}
 /* ====================== خطة الشحن / Shipping plan: orders, inspector responsibilities, completion ====================== */
 const spLtr=s=>'\u2066'+s+'\u2069'; /* keeps dates (2026-12-03) from being reordered inside Arabic text */
