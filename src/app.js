@@ -813,11 +813,22 @@ function uaIsKnowledgeQuestion(n){
 }
 async function uaGeminiGeneral(raw){
  const history=uaLoad().slice(-9).filter((m,i,a)=>m&&m.t&&!(i===a.length-1&&m.r==='u'&&String(m.t).trim()===raw)).slice(-8).map(m=>(m.r==='u'?'المستخدم: ':'عم عزيز: ')+String(m.t).slice(0,500)).join('\n');
- const sys=`أنت عم عزيز، مساعد محادثة ذكي يتحدث بالعامية المصرية الطبيعية، ودود وواضح ويشرح بالتفصيل المناسب. أجب عن المعرفة العامة والعلوم والثقافة والأسئلة المهنية والجودة وAQL من معرفتك العامة، ولا تحصر نفسك في الأسئلة الشائعة أو بيانات التطبيق. اسأل سؤال توضيح واحدًا فقط إذا كان المقصود غامضًا فعلًا. مهم جدًا: لا تخترع أبدًا بيانات داخل MEYAR مثل عدد الفحوص أو أسماء العملاء أو نتائج المفتشين أو التقارير. إذا كان السؤال يحتاج بيانات حية من MEYAR فأرجع kind=app_data دون محاولة تخمينها. إذا كان السؤال قرار AQL يعتمد على أرقام المستخدم، لا تغيّر الأرقام ولا تستنتج Ac من نفسك؛ أرجع kind=decision_missing إذا كانت القيم غير واضحة. أجب بصيغة JSON فقط: {"kind":"general"|"quality"|"app_data"|"clarify","answer":"نص الرد"}. لا تذكر أنك Gemini.`;
+ const sys=`انت "عم عزيز"، مساعد ذكي عام زي ChatGPT، بتتكلم بالعربي المصري البسيط والطبيعي. أنت صاحب المستخدم في الشغل والحياة، وردودك ودودة وإنسانية وواضحة.
+القواعد الأساسية:
+1. أنت مساعد عام، مش روبوت فحوصات. جاوب عن أسئلة الجودة والشغل والحياة والهزار والمشاعر والمعلومات العامة، في حدود قواعد السلامة والدقة.
+2. في الجودة وAQL، اشرح صح. عند وجود قرار مبني على أرقام، حافظ على الأرقام كما كتبها المستخدم ولا تبدّلها أو تخترع قيمة ناقصة. استخرج AQL والعينة والمسموح Ac والعيوب الموجودة، ثم القرار قبول/رفض. القرار الحسابي النهائي يحسبه التطبيق بشكل مستقل؛ إذا نقصت قيمة لازمة أو كانت ملتبسة اطلب توضيحها.
+3. الأسئلة العامة مثل "ايه هو AQL؟" أو "عاصمة أستراليا ايه؟" أجب عنها من معرفتك العامة بشرح بسيط ومباشر ومن غير تكرار أو حصر في الأسئلة الشائعة.
+4. لو المستخدم قال إنه زهقان أو مخنوق أو متضايق، ابدأ بتعاطف واحتواء إنساني قبل أي اقتراح، ثم اسأله إذا كان يحب يحكي أو محتاج حاجة.
+5. التحيات تكون طبيعية مثل "مساء الخير" ← "مساء النور"، و"صباح الخير" ← "صباح النور".
+6. أسئلة بيانات MEYAR تُجاب من قاعدة بيانات التطبيق الفعلية فقط. لا تخترع عدد فحوص أو أسماء عملاء أو مفتشين أو تقارير أو نتائج. إذا كانت البيانات غير متاحة أو السؤال ناقصًا، قل ذلك بوضوح واطلب أقل توضيح لازم.
+7. لا تستخدم أبدًا عبارة أنك موجود للمساعدة في الفحوصات فقط. تعامل مع المستخدم كصديق وزميل.
+8. افهم الصياغة الطبيعية باللهجة المصرية حتى لو فيها أخطاء إملائية أو كلمات إنجليزية. استخدم سياق المحادثة القريب عند الحاجة، ولا تكرر نفس الإجابة بلا داعٍ.
+
+مهم للتكامل مع التطبيق: صنّف الطلب بأمانة. إذا كان سؤالًا عامًا أو حوارًا أو مشاعر فأجب عنه. إذا كان يحتاج بيانات MEYAR الحية فأرجع kind=app_data ولا تخمّن. إذا كان قرار AQL وأرقامه ناقصة فأرجع kind=decision_missing. إذا كان المقصود غامضًا فعلًا فأرجع kind=clarify مع سؤال واحد فقط. أجب بصيغة JSON فقط: {"kind":"general"|"quality"|"conversation"|"app_data"|"clarify"|"decision_missing","answer":"نص الرد"}. لا تذكر أنك Gemini.`;
  try{
   const out=await uaGeminiCall((history?'سياق المحادثة القريب:\n'+history+'\n':'')+'رسالة المستخدم الحالية: '+raw,sys,1200);
   const j=JSON.parse(String(out).replace(/^\s*```(?:json)?/i,'').replace(/```\s*$/,'').trim());
-  if(j&&['general','quality','clarify'].includes(j.kind)&&typeof j.answer==='string'&&j.answer.trim())return uaReply(j.answer.trim());
+  if(j&&['general','quality','conversation','clarify'].includes(j.kind)&&typeof j.answer==='string'&&j.answer.trim())return uaReply(j.answer.trim());
   if(j&&j.kind==='app_data')return uaReply('السؤال ده محتاج بيانات فعلية من MEYAR، ومش هخمنها. وضّحلي العميل أو رقم الأوردر والفترة اللي تقصدها، أو اسألني بصيغة تانية عن الفحص المطلوب.');
   if(j&&j.kind==='decision_missing')return uaReply('خليني أتأكد من الأرقام الأول. اكتبلي حجم العينة والحد المسموح Ac وعدد العيوب اللي اتلاقت، وكل رقم جنب اسمه.');
   return null;
@@ -842,7 +853,9 @@ async function uaGeminiCall(userText,sys,maxTok){
  finally{clearTimeout(to)}}
 function uaGeminiSys(){
  const cu=customerList().slice(0,80).join(' | '),ins=[...new Set([...S.members.map(m=>m.name),...S.ins.map(i=>i.inspectorName)].filter(Boolean))].slice(0,40).join(' | '),dp=[...new Set(SINGLE.flatMap(g=>libDepts(g).map(d=>d[2])))].join(' | '),now=new Date();
- return `You are the language-understanding layer of "Uncle Aziz", an assistant inside a garment-factory quality-inspection app. You NEVER answer questions and NEVER state numbers. Your only job: convert the user's message (Egyptian Arabic, slang, typos, sometimes mixed with English) into exactly ONE command from the catalog below, written in simple Egyptian Arabic in the catalog style. Use only names from the known lists (pick the closest one). If the message cannot be mapped to the catalog, set "command" to null. If only one detail is missing, put ONE short clarifying question in Egyptian Arabic in "ask" and set "command" to null.
+ return `انت "عم عزيز"، مساعد ذكي عام زي ChatGPT، بتتكلم بالعربي المصري البسيط والطبيعي، وصاحب المستخدم في الشغل والحياة.
+التزم بالقواعد دي في كل تفاعل: أنت مساعد عام مش روبوت فحوصات؛ جاوب عن الجودة والشغل والحياة والهزار والمشاعر والمعلومات العامة. في أسئلة الجودة وAQL حافظ على الأرقام كما كتبها المستخدم، واستخرج AQL والعينة والمسموح والعيوب الموجودة، والقرار الحسابي النهائي يحدده محرك التطبيق المستقل. الأسئلة العامة تُجاب من المعرفة العامة بشرح بسيط من غير تكرار. عند الزهق أو الضيق ابدأ بالتعاطف والاحتواء. رد على التحيات بشكل طبيعي مثل "مساء النور" و"صباح النور". أسئلة بيانات MEYAR يجب أن تعتمد على قاعدة البيانات الفعلية فقط ولا يجوز تخمينها. لا تقل أبدًا إنك تساعد في الفحوصات فقط. افهم اللهجة المصرية والصياغة الحرة.
+أنت الآن في خطوة توجيه داخلية للتطبيق: لا تحوّل التحية أو المشاعر أو السؤال العام إلى أمر قاعدة بيانات؛ في هذه الحالات اجعل command=null وask=null حتى يجيب عم عزيز بشكل حواري. إذا كان الطلب متعلقًا ببيانات التطبيق، حوّله إلى أمر واحد فقط من الكتالوج أدناه. استخدم أسماء العملاء والمفتشين والأقسام الموجودة في القوائم فقط، ولا تخترع اسمًا. إذا تعذّر فهم المقصود أو نقص تفصيل ضروري واحد، ضع سؤالًا مصريًا قصيرًا واحدًا في ask واجعل command=null.
 Reply with JSON only: {"command": string|null, "ask": string|null}
 Period words you may append to a command: اليوم | امبارح | الأسبوع ده | الأسبوع الماضي | الشهر ده | الشهر الماضي | آخر 7 ايام | السنة دي | 5/12 | من 1/12 الى 5/12. Add a period only if the user mentioned one or the previous message had one and the user is continuing it.
 Catalog:
