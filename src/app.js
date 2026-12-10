@@ -2117,6 +2117,29 @@ function vIns(){if(!D)return h('div',{class:'card empty'},h('h2',{},L('Inspectio
         ed?h('div',{class:'row wrap'},h('button',{type:'button',class:'btn s',onClick:()=>{D.meas[k].push(newBlock(k));dt();render()}},'+ '+L('Add table','إضافة جدول')),D.meas[k].length>1?h('button',{type:'button',class:'btn s',onClick:()=>{if(confirm(L('Remove the last table?','حذف آخر جدول؟'))){D.meas[k].pop();dt();render()}}},L('Remove last','حذف الأخير')):null):null)))},
     prop:(k,v)=>{if(!ed)return;D.props[k]=D.props[k]===v?'':v;dt();render()},basics:()=>basicsEl,
     cm:(k,t,arr)=>h('input',{value:t,onInput:e=>{arr[k]=e.target.value;D.comment=arr.join('\n').replace(/\n+$/,'');dt()}}),
+    lineDefEntry:()=>{
+      const list=(D.defs||[]).filter(x=>gs.includes(x.garment));
+      const cellStyle='border:1px solid #cbd5c0;padding:6px 7px;text-align:start;vertical-align:middle';
+      const rows=list.map(x=>{
+        const opts=deptsFor(x.garment);
+        return h('tr',{},
+          h('td',{style:cellStyle},h('button',{type:'button',class:'btn s',style:'width:100%;max-width:100%;white-space:normal;text-align:start',onClick:()=>pickDef(x)},(libOf(x.defectId)?dnm2(libOf(x.defectId)):L('Choose defect','اختر العيب'))+' ▾')),
+          h('td',{style:cellStyle},h('input',{type:'number',min:0,step:1,value:x.pieces??x.occurrences??1,style:'width:76px;max-width:100%;text-align:center',onInput:e=>{x.pieces=e.target.value;x.occurrences=e.target.value;dt()}})),
+          h('td',{style:cellStyle},h('select',{value:x.deptId||'',style:'width:100%;min-width:0',onChange:e=>{setDept(x,e.target.value);dt();render()}},h('option',{value:''},L('Choose department','اختر القسم')),opts.map(d=>h('option',{value:d.id},S.lang==='ar'?(d.ar||d.en):(d.en||d.ar))))),
+          h('td',{style:cellStyle},h('button',{type:'button',class:'btn s d',title:L('Delete defect','حذف العيب'),onClick:()=>{D.defs=D.defs.filter(z=>z!==x);dt();render()}},'×'))
+        );
+      });
+      return h('div',{style:'margin-top:12px;border:1px solid #d4dfcf;border-radius:6px;padding:9px;background:#fff'},
+        h('div',{style:'font-weight:800;font-size:14px;margin-bottom:8px'},L('Defect Details — Quantity','تفاصيل العيوب - الكمية')),
+        h('div',{style:'overflow-x:auto'},h('table',{style:'width:100%;border-collapse:collapse;font-size:12px;min-width:360px'},
+          h('thead',{},h('tr',{},
+            h('th',{style:cellStyle},L('Defect Name','اسم العيب')),
+            h('th',{style:cellStyle},L('Quantity','الكمية')),
+            h('th',{style:cellStyle},L('Department','القسم')),
+            h('th',{style:cellStyle},'')
+          )),h('tbody',{},rows.length?rows:[h('tr',{},h('td',{colspan:4,style:cellStyle},L('No defects added yet. Press “Add defect” to start.','لم تتم إضافة عيوب بعد. اضغط «إضافة عيب» للبدء.')))]))),
+        h('div',{style:'display:flex;justify-content:flex-start;margin-top:9px'},h('button',{type:'button',class:'btn p',onClick:()=>pickDef()},'＋ '+L('Add defect','إضافة عيب'))));
+    },
     rows:NR=>{const out=[],list=D.defs.filter(x=>gs.includes(x.garment));
       list.forEach(x=>{out.push(h('tr',{},h('td',{class:'nm'},h('button',{type:'button',class:'tg',onClick:()=>{x._open=!x._open;render()}},x._open?'▾':'▸'),
           isLine?h('button',{type:'button',class:'btn s',style:'max-width:100%;white-space:normal;text-align:start',onClick:()=>pickDef(x)},(libOf(x.defectId)?dnm2(libOf(x.defectId)):L('Choose defect','اختر العيب'))+' ▾'):h('select',{value:x.defectId,onChange:e=>{selDef(x,e.target.value);dt();render()}},defOptions(x.garment))),
@@ -3319,7 +3342,7 @@ function reportPages(i,ed){
     const comment=ed?ed.cm(0,i.comment||'',String(i.comment||'').split('\n')):(i.comment||'—');
     const lineEdit=ed?h('div',{class:'form',style:'margin:8px 0;padding:8px;border:1px solid #d4dfcf;border-radius:5px'},
       h('div',{class:'row wrap'},h('label',{},L('Customer','العميل'),ed.cust()),h('label',{},L('PO Customer','PO العميل'),ed.inp('poCustomer',{placeholder:'PO'})),h('label',{},L('Model','الموديل'),ed.inp('model',{})),h('label',{},L('Item','الصنف'),ed.item())),
-      h('div',{class:'row wrap'},h('label',{},L('Style','الستايل'),ed.inp('style',{})),h('label',{},L('Sales Order','أمر البيع'),ed.inp('salesOrder',{})),h('label',{},L('Quantity','الكمية'),ed.inp('orderQty',{type:'number',min:0})),h('label',{},L('Actual Quantity','الكمية الفعلية'),ed.inp('actualQty',{type:'number',min:0})),h('label',{},L('Date','التاريخ'),ed.inp('date',{type:'datetime-local'}))),ed.basics()):null;
+      h('div',{class:'row wrap'},h('label',{},L('Style','الستايل'),ed.inp('style',{})),h('label',{},L('Sales Order','أمر البيع'),ed.inp('salesOrder',{})),h('label',{},L('Quantity','الكمية'),ed.inp('orderQty',{type:'number',min:0})),h('label',{},L('Actual Quantity','الكمية الفعلية'),ed.inp('actualQty',{type:'number',min:0})),h('label',{},L('Date','التاريخ'),ed.inp('date',{type:'datetime-local'}))),ed.basics(),ed.lineDefEntry()):null;
     p1=h('div',{class:ed?'sheet':'rpage',style:'background:#fff;color:#111;padding:18px 20px;box-sizing:border-box;font-family:Arial,sans-serif'},
       h('div',{style:'border-radius:3px;background:#b7d89e;padding:8px 10px;margin-bottom:8px'},logo,h('div',{style:'font-size:19px;font-weight:800;letter-spacing:.2px;color:#172b1a;margin-top:3px'},'LINE INSPECTION REPORT'),h('div',{style:'font-size:11px;font-weight:600;color:#31432e;font-style:italic'},'Inline Quality Check')),
       lineEdit,
