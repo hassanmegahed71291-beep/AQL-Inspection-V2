@@ -2040,7 +2040,7 @@ async function save(kind){if(busy)return;if(EDIT.includes(D.status))syncDerived(
     if(auto){alert(L('AQL result: ','نتيجة AQL: ')+(D.result==='accepted'?L('ACCEPTED','مقبول'):L('REJECTED','مرفوض')));go('#/report/'+D.id)}
     else if(kind==='submit')go('#/archive');else{okMsg=L('Draft saved.','تم حفظ المسودة.');if(ROUTE!=='#/i/'+D.id)go('#/i/'+D.id);else{D=structuredClone(S.ins.find(i=>i.id===D.id));render()}}}
   catch(e){errs=[L('Save failed: ','فشل الحفظ: ')+(e&&e.message||e)];render()}finally{busy=false}}
-const histName=a=>({draft:L('Saved draft','حفظ مسودة'),submit:L('Submitted','إرسال'),auto_approved:L('Accepted automatically (AQL)','قبول تلقائي (AQL)'),auto_rejected:L('Rejected automatically (AQL)','رفض تلقائي (AQL)'),accept:L('Accepted by reviewer','قبول من المراجع'),reject:L('Rejected by reviewer','رفض من المراجع'),return:L('Returned for correction','إرجاع للتصحيح'),reopen:L('Reopened for correction','إعادة فتح للتصحيح')})[a]||a;
+const histName=a=>({draft:L('Saved draft','حفظ مسودة'),submit:L('Submitted','إرسال'),auto_approved:L('Accepted automatically (AQL)','قبول تلقائي (AQL)'),auto_rejected:L('Rejected automatically (AQL)','رفض تلقائي (AQL)'),accept:L('Accepted by reviewer','قبول من المراجع'),reject:L('Rejected by reviewer','رفض من المراجع'),return:L('Returned for correction','إرجاع للتصحيح'),reopen:L('Reopened for correction','إعادة فتح للتصحيح'),opfile_updated:L('Operation file updated','تحديث ملف التشغيل')})[a]||a;
 async function reopenIns(i){if(!(isMgr()||mine(i)))return;const o=S.ins.find(x=>x.id===i.id);if(!o||!['approved','rejected','pending_review'].includes(o.status))return;
   const why=prompt(L('Reason for reopening (required):','سبب إعادة الفتح (مطلوب):'));if(why==null)return;if(why.trim().length<3)return alert(L('Please write the reason.','اكتب السبب.'));
   const prev={at:Date.now(),by:S.me.name,reason:why.trim(),status:o.status,result:o.result,aql:o.aql?{planName:o.aql.planName,version:o.aql.version,sampleSize:o.aql.sampleSize,result:o.aql.result,cats:o.aql.cats}:null};
@@ -2124,7 +2124,7 @@ function vIns(){if(!D)return h('div',{class:'card empty'},h('h2',{},L('Inspectio
         const opts=deptsFor(x.garment);
         return h('tr',{},
           h('td',{style:cellStyle},h('button',{type:'button',class:'btn s',style:'width:100%;max-width:100%;white-space:normal;text-align:start',onClick:()=>pickDef(x)},(libOf(x.defectId)?dnm2(libOf(x.defectId)):L('Choose defect','اختر العيب'))+' ▾')),
-          h('td',{style:cellStyle},h('input',{type:'number',min:0,step:1,value:x.pieces??x.occurrences??1,style:'width:76px;max-width:100%;text-align:center',onInput:e=>{x.pieces=e.target.value;x.occurrences=e.target.value;dt()}})),
+          h('td',{style:cellStyle},h('input',{type:'number',min:0,step:1,value:x.pieces??x.occurrences??1,style:'width:76px;max-width:100%;text-align:center',onInput:e=>{x.pieces=e.target.value;x.occurrences=e.target.value;dt();softRender()}})),
           h('td',{style:cellStyle},h('select',{value:x.deptId||'',style:'width:100%;min-width:0',onChange:e=>{setDept(x,e.target.value);dt();render()}},h('option',{value:''},L('Choose department','اختر القسم')),opts.map(d=>h('option',{value:d.id},S.lang==='ar'?(d.ar||d.en):(d.en||d.ar))))),
           h('td',{style:cellStyle},h('button',{type:'button',class:'btn s d',title:L('Delete defect','حذف العيب'),onClick:()=>{D.defs=D.defs.filter(z=>z!==x);dt();render()}},'×'))
         );
@@ -2155,7 +2155,7 @@ function vIns(){if(!D)return h('div',{class:'card empty'},h('h2',{},L('Inspectio
   return h('div',{class:'stack'},h('div',{class:'card'},h('h2',{style:'margin:0 0 4px'},isLine?L('LINE INSPECTION','فحص الخط'):L('AQL INSPECTION','فحص AQL')),isLine?h('p',{class:'hint',style:'margin:0 0 8px'},'Inline Quality Check'):null,h('b',{},D.id),' ',h('span',{class:'badge '+D.status},stL(D.status)),rnd(D)>1?h('span',{class:'badge',style:'margin-inline-start:6px'},L('Re-inspection','إعادة فحص')+' '+rnd(D)):null,D.decisionNote?h('p',{class:'hint'},L('Decision note','ملاحظة القرار')+': '+D.decisionNote):null,
       ed&&lastRe&&D.status==='in_progress'?h('p',{class:'warn'},L('Reopened by ','أعاد فتحه ')+lastRe.by+': '+lastRe.note):null,
       canReopen?h('div',{style:'margin-top:8px'},h('button',{class:'btn s',onClick:()=>reopenIns(D)},'🔓 '+L('Reopen for correction','إعادة فتح للتصحيح'))):null,histEl),
-    isLine?null:aqlCard,h('fieldset',{disabled:!ed},head),insFilesCard(D),h('datalist',{id:'dl-inspectors'},inspectorList().map(c=>h('option',{value:c}))),
+    isLine?null:aqlCard,isLine?null:opFileCard(D,ed?async p=>{D.opFile=p;dt();render()}:(isNew?null:async p=>{await opFileStore(D.id,p);D.opFile=p;render()})),h('fieldset',{disabled:!ed},head),insFilesCard(D),h('datalist',{id:'dl-inspectors'},inspectorList().map(c=>h('option',{value:c}))),
     errs.length?h('div',{class:'card errbox'},errs.map(e=>h('div',{},'• '+e))):null,okMsg?h('p',{class:'ok'},okMsg):null,
     ed?[h('div',{style:'height:76px'}),h('div',{class:'fab-wrap noprint'},
       h('div',{id:'fab-menu',class:'fab-menu'},
@@ -2546,6 +2546,160 @@ async function fileAddRecs(fs,opt){let ok=0,big=0,errs=0,first='';const added=[]
   await DB.put('files',rec);await DB.put('filedata',{id:rec.id,blob});await audit('file_added',rec.id,{name:rec.name,ins:rec.insId});added.push({rec,blob});ok++}
  if(LS.get(FILES_AUTO_KEY)==='on'&&navigator.onLine)for(const a of added){try{await fileToCloud(a.rec,a.blob)}catch(e){errs++;if(!first)first=(e&&e.message)||String(e)}}
  return{ok,big,errs,first}}
+/* ===== ملف التشغيل — ماسح مستندات بمميزات CamScanner: كشف الحواف تلقائياً، قص وتصحيح الميل، تحسين (ألوان سحرية / رمادي / أبيض وأسود)، تدوير، صفحات متعددة، تصدير PDF ===== */
+function scBox(a,w,hh,r){const t=new Float32Array(a.length),o=new Float32Array(a.length),n=2*r+1,cx=v=>v<0?0:v>=w?w-1:v,cy=v=>v<0?0:v>=hh?hh-1:v;
+  for(let y=0;y<hh;y++){const row=y*w;let s=0;for(let k=-r;k<=r;k++)s+=a[row+cx(k)];for(let x=0;x<w;x++){t[row+x]=s/n;s+=a[row+cx(x+r+1)]-a[row+cx(x-r)]}}
+  for(let x=0;x<w;x++){let s=0;for(let k=-r;k<=r;k++)s+=t[cy(k)*w+x];for(let y=0;y<hh;y++){o[y*w+x]=s/n;s+=t[cy(y+r+1)*w+x]-t[cy(y-r)*w+x]}}
+  return o}
+const scArea=q=>Math.abs(q.reduce((s,p,k)=>{const n=q[(k+1)%4];return s+p[0]*n[1]-n[0]*p[1]},0))/2;
+const scFull=(W,H,m=.03)=>[[W*m,H*m],[W*(1-m),H*m],[W*(1-m),H*(1-m)],[W*m,H*(1-m)]];
+function scConvex(q){let sg=0;for(let k=0;k<4;k++){const a=q[k],b=q[(k+1)%4],c=q[(k+2)%4],z=(b[0]-a[0])*(c[1]-b[1])-(b[1]-a[1])*(c[0]-b[0]);if(Math.abs(z)<1e-6)return false;const s=Math.sign(z);if(sg&&s!==sg)return false;sg=s}return true}
+/* يكتشف حواف الورقة: أكبر منطقة فاتحة قليلة التشبّع، ثم أركانها الأربعة */
+function scDetect(src){try{const W0=src.videoWidth||src.naturalWidth||src.width,H0=src.videoHeight||src.naturalHeight||src.height;if(!W0||!H0)return null;
+  const r=Math.min(1,300/Math.max(W0,H0)),w=Math.max(8,Math.round(W0*r)),hh=Math.max(8,Math.round(H0*r)),c=document.createElement('canvas');c.width=w;c.height=hh;
+  const x=c.getContext('2d',{willReadFrequently:true});x.drawImage(src,0,0,w,hh);const d=x.getImageData(0,0,w,hh).data,N=w*hh,g=new Float32Array(N);
+  for(let k=0;k<N;k++){const R=d[k*4],G=d[k*4+1],B=d[k*4+2];g[k]=Math.max(0,R*.299+G*.587+B*.114-(Math.max(R,G,B)-Math.min(R,G,B))*.6)}
+  const b=scBox(g,w,hh,2),hist=new Float64Array(256);for(let k=0;k<N;k++)hist[Math.min(255,b[k]|0)]++;
+  let sum=0;for(let k=0;k<256;k++)sum+=k*hist[k];let sB=0,wB=0,best=-1,T=128;
+  for(let k=0;k<256;k++){wB+=hist[k];if(!wB)continue;const wF=N-wB;if(!wF)break;sB+=k*hist[k];const v=wB*wF*(sB/wB-(sum-sB)/wF)**2;if(v>best){best=v;T=k}}
+  const m=new Uint8Array(N);for(let k=0;k<N;k++)m[k]=b[k]>T?1:0;
+  const lab=new Int32Array(N),st=new Int32Array(N);let bestL=0,bestA=0,L0=0;
+  for(let k=0;k<N;k++){if(!m[k]||lab[k])continue;L0++;let sp=0,area=0;st[sp++]=k;lab[k]=L0;
+    while(sp){const p=st[--sp];area++;const px=p%w,py=(p-px)/w;
+      if(px>0&&m[p-1]&&!lab[p-1]){lab[p-1]=L0;st[sp++]=p-1}if(px<w-1&&m[p+1]&&!lab[p+1]){lab[p+1]=L0;st[sp++]=p+1}
+      if(py>0&&m[p-w]&&!lab[p-w]){lab[p-w]=L0;st[sp++]=p-w}if(py<hh-1&&m[p+w]&&!lab[p+w]){lab[p+w]=L0;st[sp++]=p+w}}
+    if(area>bestA){bestA=area;bestL=L0}}
+  if(bestA<N*.12)return null;
+  let tl,tr,br,bl,a1=1e9,a2=-1e9,a3=-1e9,a4=1e9;
+  for(let p=0;p<N;p++){if(lab[p]!==bestL)continue;const px=p%w,py=(p-px)/w,s=px+py,df=px-py;if(s<a1){a1=s;tl=[px,py]}if(s>a2){a2=s;br=[px,py]}if(df>a3){a3=df;tr=[px,py]}if(df<a4){a4=df;bl=[px,py]}}
+  const q=[tl,tr,br,bl].map(([px,py])=>[Math.min(W0,(px+.5)/r),Math.min(H0,(py+.5)/r)]);
+  return scArea(q)>=W0*H0*.12&&scConvex(q)?q:null}catch(e){return null}}
+function scSolve(A,b){const n=b.length;for(let c=0;c<n;c++){let p=c;for(let r=c+1;r<n;r++)if(Math.abs(A[r][c])>Math.abs(A[p][c]))p=r;[A[c],A[p]]=[A[p],A[c]];[b[c],b[p]]=[b[p],b[c]];
+  for(let r=c+1;r<n;r++){const f=A[r][c]/A[c][c];for(let k=c;k<n;k++)A[r][k]-=f*A[c][k];b[r]-=f*b[c]}}
+  const x=Array(n).fill(0);for(let r=n-1;r>=0;r--){let s=b[r];for(let k=r+1;k<n;k++)s-=A[r][k]*x[k];x[r]=s/A[r][r]}return x}
+function scHomo(dst,src){const A=[],b=[];for(let k=0;k<4;k++){const[u,v]=dst[k],[x,y]=src[k];A.push([u,v,1,0,0,0,-u*x,-v*x]);b.push(x);A.push([0,0,0,u,v,1,-u*y,-v*y]);b.push(y)}return[...scSolve(A,b),1]}
+/* قص المنظور: يحوّل الشكل الرباعي المائل إلى صفحة مستقيمة */
+function scWarp(img,q){const dd=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1]);let W=Math.max(dd(q[0],q[1]),dd(q[3],q[2])),H=Math.max(dd(q[0],q[3]),dd(q[1],q[2]));
+  const s=Math.min(1,1800/Math.max(W,H));W=Math.max(2,Math.round(W*s));H=Math.max(2,Math.round(H*s));
+  const m=scHomo([[0,0],[W,0],[W,H],[0,H]],q),sw=img.width,sh=img.height,sd=img.getContext('2d',{willReadFrequently:true}).getImageData(0,0,sw,sh).data;
+  const out=document.createElement('canvas');out.width=W;out.height=H;const ox=out.getContext('2d'),od=ox.createImageData(W,H),o=od.data;
+  for(let v=0;v<H;v++){const vv=v+.5;for(let u=0;u<W;u++){const uu=u+.5,z=m[6]*uu+m[7]*vv+1;let X=(m[0]*uu+m[1]*vv+m[2])/z-.5,Y=(m[3]*uu+m[4]*vv+m[5])/z-.5;
+    X=X<0?0:X>sw-1.001?sw-1.001:X;Y=Y<0?0:Y>sh-1.001?sh-1.001:Y;const x0=X|0,y0=Y|0,fx=X-x0,fy=Y-y0,i00=(y0*sw+x0)*4,i10=i00+4,i01=i00+sw*4,i11=i01+4,t=(v*W+u)*4;
+    for(let ch=0;ch<3;ch++)o[t+ch]=(sd[i00+ch]*(1-fx)+sd[i10+ch]*fx)*(1-fy)+(sd[i01+ch]*(1-fx)+sd[i11+ch]*fx)*fy;o[t+3]=255}}
+  ox.putImageData(od,0,0);return out}
+/* التحسين: إزالة الظلال وتبييض الخلفية وتقوية الكتابة */
+function scFilter(src,mode){const W=src.width,H=src.height,c=document.createElement('canvas');c.width=W;c.height=H;const x=c.getContext('2d',{willReadFrequently:true});x.drawImage(src,0,0);if(mode==='orig')return c;
+  const id=x.getImageData(0,0,W,H),d=id.data,N=W*H,s=Math.max(1,Math.round(Math.max(W,H)/96)),sw=Math.ceil(W/s),sh=Math.ceil(H/s);
+  const sm=document.createElement('canvas');sm.width=sw;sm.height=sh;const sx=sm.getContext('2d',{willReadFrequently:true});sx.drawImage(src,0,0,sw,sh);const sd=sx.getImageData(0,0,sw,sh);
+  let lum=new Float32Array(sw*sh);for(let k=0;k<sw*sh;k++)lum[k]=Math.max(sd.data[k*4],sd.data[k*4+1],sd.data[k*4+2]);
+  for(let it=0;it<3;it++){const o=new Float32Array(lum.length);for(let yy=0;yy<sh;yy++)for(let xx=0;xx<sw;xx++){let mx=0;for(let dy=-1;dy<=1;dy++){const Y=Math.min(sh-1,Math.max(0,yy+dy));for(let dx=-1;dx<=1;dx++){const v=lum[Y*sw+Math.min(sw-1,Math.max(0,xx+dx))];if(v>mx)mx=v}}o[yy*sw+xx]=mx}lum=o}
+  lum=scBox(lum,sw,sh,2);for(let k=0;k<sw*sh;k++){sd.data[k*4]=sd.data[k*4+1]=sd.data[k*4+2]=lum[k];sd.data[k*4+3]=255}sx.putImageData(sd,0,0);
+  const bg=document.createElement('canvas');bg.width=W;bg.height=H;const bx=bg.getContext('2d',{willReadFrequently:true});bx.imageSmoothingEnabled=true;bx.imageSmoothingQuality='high';bx.drawImage(sm,0,0,W,H);const bd=bx.getImageData(0,0,W,H).data;
+  const lut=new Uint8ClampedArray(256);for(let v=0;v<256;v++)lut[v]=v>=232?255:255*Math.pow(v/232,1.55);
+  const Yl=mode==='magic'?null:new Float32Array(N);
+  for(let k=0;k<N;k++){const i=k*4,f=248/Math.max(48,bd[i]);let r=lut[Math.min(255,d[i]*f|0)],g=lut[Math.min(255,d[i+1]*f|0)],b=lut[Math.min(255,d[i+2]*f|0)];
+    if(Yl){Yl[k]=r*.299+g*.587+b*.114}else{const m=(r+g+b)/3;d[i]=m+(r-m)*1.3;d[i+1]=m+(g-m)*1.3;d[i+2]=m+(b-m)*1.3}}
+  if(mode==='gray'){for(let k=0;k<N;k++)d[k*4]=d[k*4+1]=d[k*4+2]=Yl[k]}
+  else if(mode==='bw'){const mean=scBox(Yl,W,H,Math.max(8,Math.round(Math.max(W,H)/50)));for(let k=0;k<N;k++){const v=Yl[k]<Math.min(mean[k]-14,215)?0:255;d[k*4]=d[k*4+1]=d[k*4+2]=v}}
+  x.putImageData(id,0,0);return c}
+function scRot(src){const c=document.createElement('canvas');c.width=src.height;c.height=src.width;const x=c.getContext('2d');x.translate(c.width,0);x.rotate(Math.PI/2);x.drawImage(src,0,0);return c}
+function scCanvas(srcOrFile,max=2400){return new Promise((res,rej)=>{const isF=typeof srcOrFile!=='string',u=isF?URL.createObjectURL(srcOrFile):srcOrFile,im=new Image();
+  im.onload=()=>{const r=Math.min(1,max/Math.max(im.naturalWidth,im.naturalHeight)),c=document.createElement('canvas');c.width=Math.round(im.naturalWidth*r);c.height=Math.round(im.naturalHeight*r);const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.drawImage(im,0,0,c.width,c.height);if(isF)URL.revokeObjectURL(u);res(c)};
+  im.onerror=()=>{if(isF)URL.revokeObjectURL(u);rej(new Error('img'))};im.src=u})}
+function scPreview(src){const ov=h('div',{style:'position:fixed;inset:0;z-index:100000;background:rgba(0,0,0,.9);display:flex;align-items:center;justify-content:center;padding:12px;cursor:zoom-out',onClick:()=>ov.remove()},h('img',{src,style:'max-width:100%;max-height:100%;object-fit:contain;background:#fff'}));document.body.append(ov)}
+async function opFilePdf(list,name){if(!window.jspdf)throw new Error('PDF library missing');const pdf=new window.jspdf.jsPDF({unit:'mm',format:'a4',orientation:'portrait',compress:true});
+  for(let k=0;k<list.length;k++){const c=await scCanvas(list[k].p,2400),M=6,aw=210-2*M,ah=297-2*M,r=Math.min(aw/c.width,ah/c.height),w=c.width*r,hh=c.height*r;if(k)pdf.addPage();pdf.addImage(c.toDataURL('image/jpeg',.88),'JPEG',(210-w)/2,(297-hh)/2,w,hh,undefined,'FAST')}
+  cmpSaveBlob(pdf.output('blob'),name)}
+function openScanner(existing,onDone){
+  const rtl=S.lang==='ar';let pages=(existing||[]).map(x=>({out:x.p,at:x.at||Date.now()})),stream=null,timer=null,queue=[],auto=false,stable=0,lastQ=null,busy=false,changed=false;
+  const ov=h('div',{dir:rtl?'rtl':'ltr',style:'position:fixed;inset:0;z-index:99999;background:#0b0f14;color:#fff;display:flex;flex-direction:column;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)'});
+  const top=h('div',{style:'display:flex;align-items:center;gap:8px;padding:10px 12px;border-bottom:1px solid #1f2933'}),main=h('div',{style:'flex:1;min-height:0;position:relative;display:flex;align-items:center;justify-content:center;overflow:hidden'}),bot=h('div',{style:'display:flex;align-items:center;justify-content:center;gap:8px;flex-wrap:wrap;padding:12px'});
+  ov.append(top,main,bot);document.body.append(ov);
+  const B=(t,fn,st)=>h('button',{type:'button',onClick:fn,style:'background:#1f2933;color:#fff;border:1px solid #334155;border-radius:999px;padding:9px 14px;font-size:14px;cursor:pointer;'+(st||'')},t);
+  const P='background:#16a34a;border-color:#16a34a;font-weight:700';
+  const stopCam=()=>{clearInterval(timer);timer=null;if(stream){stream.getTracks().forEach(t=>t.stop());stream=null}};
+  const close=()=>{stopCam();ov.remove();document.removeEventListener('keydown',esc)},esc=e=>{if(e.key==='Escape')tryClose()};document.addEventListener('keydown',esc);
+  const tryClose=()=>{if(changed&&!confirm(L('Close the scanner without saving the pages?','إغلاق الماسح بدون حفظ الصفحات؟')))return;close()};
+  const header=(t,...extra)=>top.replaceChildren(B('✕',tryClose),h('b',{style:'flex:1;font-size:16px'},t),...extra,pages.length?h('span',{style:'font-size:13px;opacity:.8'},'📄 '+pages.length):null);
+  const pickFiles=cam=>{const i=document.createElement('input');i.type='file';i.accept='image/*';if(cam)i.capture='environment';i.multiple=!cam;i.onchange=()=>{queue=[...i.files].filter(f=>f.type.startsWith('image/'));nextQueued()};i.click()};
+  async function nextQueued(){busy=false;if(!queue.length){camStage();return}const f=queue.shift();stopCam();try{cropStage(await scCanvas(f))}catch(e){alert(L('Could not read image.','تعذرت قراءة الصورة.'));nextQueued()}}
+  async function camStage(){stopCam();stable=0;lastQ=null;busy=false;header(L('Scan operation file','تصوير ملف التشغيل'));
+    const video=h('video',{playsinline:true,autoplay:true,style:'width:100%;height:100%;object-fit:contain;background:#000'});video.muted=true;
+    const ovl=h('canvas',{style:'position:absolute;inset:0;width:100%;height:100%;pointer-events:none'}),hint=h('div',{style:'position:absolute;top:10px;left:50%;transform:translateX(-50%);background:rgba(0,0,0,.6);padding:6px 12px;border-radius:999px;font-size:13px;white-space:nowrap'},L('Place the paper on a darker surface','ضع الورقة على سطح أغمق منها'));
+    main.replaceChildren(video,ovl,hint);
+    const shot=h('button',{type:'button','aria-label':'capture',onClick:()=>capture(),style:'width:68px;height:68px;border-radius:50%;border:4px solid #0b0f14;background:#fff;box-shadow:0 0 0 3px #22c55e;cursor:pointer;margin:0 6px'});
+    const autoB=B('',()=>{auto=!auto;paintAuto()}),paintAuto=()=>{autoB.textContent='⚡ '+L('Auto','تلقائي')+': '+(auto?L('On','تشغيل'):L('Off','إيقاف'));autoB.style.background=auto?'#16a34a':'#1f2933'};paintAuto();
+    const torchB=B('🔦',null,'display:none');
+    bot.replaceChildren(B('🖼 '+L('Gallery','المعرض'),()=>pickFiles(false)),autoB,shot,torchB,B('✓ '+L('Done','تم')+' ('+pages.length+')',()=>{stopCam();reviewStage()},P));
+    const noCam=()=>{main.replaceChildren(h('div',{style:'text-align:center;padding:20px;max-width:420px'},h('p',{},L('Live camera is not available here (it needs HTTPS and camera permission). You can still take a photo with the phone camera:','الكاميرا المباشرة غير متاحة هنا (تحتاج HTTPS وإذن الكاميرا). يمكنك التصوير بكاميرا الموبايل:')),B('📷 '+L('Open camera','فتح الكاميرا'),()=>pickFiles(true),P)));shot.style.display='none';autoB.style.display='none'};
+    if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){noCam();return}
+    try{stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'},width:{ideal:1920},height:{ideal:1080}},audio:false})}catch(e){noCam();return}
+    if(!ov.isConnected||!video.isConnected){stopCam();return}
+    video.srcObject=stream;try{await video.play()}catch(e){}
+    const trk=stream.getVideoTracks()[0];try{const cp=trk.getCapabilities&&trk.getCapabilities();if(cp&&cp.torch){let on=false;torchB.style.display='';torchB.onclick=async()=>{on=!on;try{await trk.applyConstraints({advanced:[{torch:on}]})}catch(e){}torchB.style.background=on?'#ca8a04':'#1f2933'}}}catch(e){}
+    const draw=q=>{const cw=ovl.clientWidth,ch=ovl.clientHeight,dpr=window.devicePixelRatio||1;ovl.width=cw*dpr;ovl.height=ch*dpr;const x=ovl.getContext('2d');x.setTransform(dpr,0,0,dpr,0,0);x.clearRect(0,0,cw,ch);if(!q)return;
+      const vw=video.videoWidth,vh=video.videoHeight,s=Math.min(cw/vw,ch/vh),ox=(cw-vw*s)/2,oy=(ch-vh*s)/2;x.beginPath();q.forEach(([a,b],k)=>x[k?'lineTo':'moveTo'](ox+a*s,oy+b*s));x.closePath();x.fillStyle='rgba(34,197,94,.22)';x.fill();x.lineWidth=3;x.strokeStyle='#22c55e';x.stroke()};
+    timer=setInterval(()=>{if(!video.videoWidth||busy)return;const q=scDetect(video);draw(q);hint.textContent=q?(auto?L('Hold still…','ثبّت الموبايل…'):L('Document detected','تم اكتشاف الورقة')):L('Place the paper on a darker surface','ضع الورقة على سطح أغمق منها');
+      if(q&&lastQ&&Math.max(...q.map((p,k)=>Math.hypot(p[0]-lastQ[k][0],p[1]-lastQ[k][1])))<Math.max(video.videoWidth,video.videoHeight)*.02)stable++;else stable=0;lastQ=q;
+      if(auto&&q&&stable>=4)capture()},400);
+    async function capture(){if(busy||!video.videoWidth)return;busy=true;const r=Math.min(1,2400/Math.max(video.videoWidth,video.videoHeight)),c=document.createElement('canvas');c.width=Math.round(video.videoWidth*r);c.height=Math.round(video.videoHeight*r);c.getContext('2d').drawImage(video,0,0,c.width,c.height);
+      ov.animate&&ov.animate([{opacity:.4},{opacity:1}],{duration:180});stopCam();queue=[];cropStage(c)}}
+  function cropStage(img,q0){header(L('Adjust the corners','ضبط حواف الورقة'));stopCam();let q=(q0||scDetect(img)||scFull(img.width,img.height)).map(p=>p.slice());
+    const avW=Math.max(100,main.clientWidth-40),avH=Math.max(100,main.clientHeight-40),s=Math.min(avW/img.width,avH/img.height),dw=Math.round(img.width*s),dh=Math.round(img.height*s);
+    const cv=h('canvas',{width:dw,height:dh,style:`width:${dw}px;height:${dh}px;display:block`});cv.getContext('2d').drawImage(img,0,0,dw,dh);
+    const dpr=window.devicePixelRatio||1,ln=h('canvas',{width:Math.round(dw*dpr),height:Math.round(dh*dpr),style:`position:absolute;inset:0;width:${dw}px;height:${dh}px;pointer-events:none`});
+    const wrap=h('div',{style:`position:relative;width:${dw}px;height:${dh}px;touch-action:none;user-select:none`},cv,ln);
+    const loupe=h('canvas',{width:220,height:220,style:`position:absolute;top:8px;${rtl?'right':'left'}:8px;width:110px;height:110px;border-radius:50%;border:3px solid #fff;display:none;box-shadow:0 2px 12px #000;pointer-events:none;z-index:3;background:#000`});
+    const hs=[0,1,2,3].map(k=>h('div',{style:'position:absolute;width:34px;height:34px;margin:-17px 0 0 -17px;border-radius:50%;border:3px solid #22c55e;background:rgba(34,197,94,.3);touch-action:none;cursor:grab;z-index:2'}));
+    wrap.append(...hs);main.replaceChildren(wrap,loupe);
+    const paint=()=>{const x=ln.getContext('2d');x.setTransform(dpr,0,0,dpr,0,0);x.clearRect(0,0,dw,dh);x.fillStyle='rgba(0,0,0,.5)';x.fillRect(0,0,dw,dh);x.globalCompositeOperation='destination-out';x.beginPath();q.forEach(([a,b],k)=>x[k?'lineTo':'moveTo'](a*s,b*s));x.closePath();x.fill();x.globalCompositeOperation='source-over';x.lineWidth=2.5;x.strokeStyle=scConvex(q)?'#22c55e':'#ef4444';x.stroke();
+      hs.forEach((e,k)=>{e.style.left=q[k][0]*s+'px';e.style.top=q[k][1]*s+'px';e.style.borderColor=scConvex(q)?'#22c55e':'#ef4444'})};
+    const zoom=k=>{const x=loupe.getContext('2d'),R=40/s;x.fillStyle='#000';x.fillRect(0,0,220,220);x.drawImage(img,q[k][0]-R,q[k][1]-R,R*2,R*2,0,0,220,220);x.strokeStyle='#22c55e';x.lineWidth=2;x.beginPath();x.moveTo(110,80);x.lineTo(110,140);x.moveTo(80,110);x.lineTo(140,110);x.stroke()};
+    hs.forEach((e,k)=>{e.addEventListener('pointerdown',ev=>{ev.preventDefault();e.setPointerCapture(ev.pointerId);loupe.style.display='block';zoom(k)});
+      e.addEventListener('pointermove',ev=>{if(!e.hasPointerCapture(ev.pointerId))return;const r=wrap.getBoundingClientRect();q[k]=[Math.max(0,Math.min(dw,ev.clientX-r.left))/s,Math.max(0,Math.min(dh,ev.clientY-r.top))/s];paint();zoom(k)});
+      const up=()=>{loupe.style.display='none'};e.addEventListener('pointerup',up);e.addEventListener('pointercancel',up)});
+    paint();
+    bot.replaceChildren(B('↺ '+L('Retake','إعادة التصوير'),()=>{queue=[];camStage()}),B('🔍 '+L('Auto detect','كشف تلقائي'),()=>{const d=scDetect(img);if(d){q=d;paint()}else alert(L('Could not find the paper edges. Drag the corners by hand.','لم يتم العثور على حواف الورقة. اسحب الأركان يدوياً.'))}),
+      B('⛶ '+L('Whole photo','الصورة كاملة'),()=>{q=scFull(img.width,img.height,0);paint()}),
+      B(L('Next','التالي')+(rtl?' ‹':' ›'),()=>{if(!scConvex(q)){alert(L('The corners cross each other. Fix them first.','الأركان متقاطعة. صحّحها أولاً.'));return}enhanceStage(img,q)},P))}
+  function enhanceStage(img,q){header(L('Enhance','تحسين الصورة'));const warped=scWarp(img,q),cache={};let mode='magic',rot=0,outUrl='';
+    const pv=h('img',{style:'max-width:calc(100% - 24px);max-height:calc(100% - 24px);object-fit:contain;background:#fff;box-shadow:0 4px 20px #000;transition:opacity .15s'});main.replaceChildren(pv);
+    const modes=[['magic',L('Magic color','ألوان سحرية')],['bw',L('B&W document','أبيض وأسود')],['gray',L('Grayscale','رمادي')],['orig',L('Original','الأصلية')]];
+    const chips=h('div',{style:'display:flex;gap:6px;flex-wrap:wrap;justify-content:center;width:100%'});
+    const apply=()=>{chips.replaceChildren(...modes.map(([k,t])=>B(t,()=>{mode=k;apply()},mode===k?P:'')));pv.style.opacity=.45;outUrl='';
+      setTimeout(()=>{let c=cache[mode]||(cache[mode]=scFilter(warped,mode));for(let k=0;k<rot;k++)c=scRot(c);outUrl=c.toDataURL('image/jpeg',.85);pv.src=outUrl;pv.style.opacity=1},30)};
+    bot.replaceChildren(chips,B((rtl?'› ':'‹ ')+L('Crop','القص'),()=>cropStage(img,q)),B('↻ '+L('Rotate','تدوير'),()=>{rot=(rot+1)%4;apply()}),
+      B('✓ '+L('Save page','حفظ الصفحة'),()=>{if(!outUrl)return;pages.push({out:outUrl,at:Date.now()});changed=true;nextQueued()},P));apply()}
+  function reviewStage(){stopCam();header(L('Operation file pages','صفحات ملف التشغيل'));const prv=rtl?'→':'←',nxt=rtl?'←':'→';
+    const sb=(t,fn,dis)=>h('button',{type:'button',disabled:!!dis,onClick:fn,style:'background:#1f2933;color:#fff;border:1px solid #334155;border-radius:6px;padding:4px 8px;font-size:13px;cursor:pointer;opacity:'+(dis?.35:1)},t);
+    const move=(k,dl)=>{const j=k+dl;if(j<0||j>=pages.length)return;[pages[k],pages[j]]=[pages[j],pages[k]];changed=true;reviewStage()};
+    const rotPage=async k=>{const c=scRot(await scCanvas(pages[k].out,4000));pages[k].out=c.toDataURL('image/jpeg',.85);changed=true;reviewStage()};
+    const grid=h('div',{style:'display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px;padding:12px;width:100%;max-height:100%;overflow:auto;align-self:stretch;box-sizing:border-box'},
+      pages.map((p,k)=>h('div',{style:'background:#111827;border-radius:10px;padding:8px;display:flex;flex-direction:column;gap:6px'},h('img',{src:p.out,style:'width:100%;aspect-ratio:3/4;object-fit:contain;background:#fff;border-radius:6px;cursor:zoom-in',onClick:()=>scPreview(p.out)}),
+        h('div',{style:'display:flex;justify-content:space-between;align-items:center;gap:4px;font-size:12px'},h('b',{},'#'+(k+1)),h('span',{style:'display:flex;gap:4px'},sb(prv,()=>move(k,-1),k===0),sb('↻',()=>rotPage(k)),sb(nxt,()=>move(k,1),k===pages.length-1),sb('🗑',()=>{if(confirm(L('Delete this page?','حذف هذه الصفحة؟'))){pages.splice(k,1);changed=true;reviewStage()}}))))));
+    main.replaceChildren(pages.length?grid:h('p',{style:'opacity:.8'},L('No pages yet.','لا توجد صفحات بعد.')));
+    bot.replaceChildren(B('📷 '+L('Add page','إضافة صفحة'),()=>camStage()),B('🖼 '+L('From gallery','من المعرض'),()=>pickFiles(false)),
+      pages.length?B('⬇ PDF',async e=>{const b=e.currentTarget;b.disabled=true;try{await opFilePdf(pages.map(p=>({p:p.out})),'OperationFile.pdf')}catch(err){alert(err.message||err)}b.disabled=false}):null,
+      B('💾 '+L('Save with the report','حفظ مع التقرير'),async e=>{e.currentTarget.disabled=true;try{await onDone(pages.map(p=>({p:p.out,at:p.at})));close()}catch(err){e.currentTarget.disabled=false;alert(L('Could not save: ','تعذر الحفظ: ')+(err.message||err))}},P))}
+  if(pages.length)reviewStage();else camStage()}
+async function opFileStore(id,p){const cur=S.ins.find(x=>x.id===id);if(!cur)throw new Error('not found');cur.opFile=p;cur.updatedAt=Date.now();(cur.history=cur.history||[]).push({at:Date.now(),by:(S.me&&S.me.name)||'',action:'opfile_updated'});
+  await DB.put('inspections',cur);await audit('opfile_updated',cur.id,{pages:p.length});await loadAll();try{cloudAuto(true)}catch(e){}}
+function opFileCard(rec,save){const pages=rec.opFile||[],fname='OperationFile_'+String(rec.orderNo||rec.id).replace(/[^\w\-]+/g,'_')+'.pdf';
+  return h('div',{class:'card form noprint'},h('h3',{},'📄 '+L('Operation file','ملف التشغيل')+' ('+pages.length+')'),
+    h('p',{class:'hint'},L('Scan the operation file with the camera: automatic edge detection, perspective crop, enhancement and multiple pages. It is kept with this inspection and added at the end of the report PDF.','صوّر ملف التشغيل بالكاميرا: كشف حواف تلقائي، قص وتصحيح الميل، تحسين الصورة، وصفحات متعددة. يُحفظ مع الفحص ويُضاف في آخر ملف PDF للتقرير.')),
+    pages.length?h('div',{style:'display:flex;gap:8px;overflow-x:auto;padding:4px 0 8px'},pages.map(p=>h('img',{src:p.p,style:'height:120px;width:auto;border:1px solid #cbd5e1;border-radius:6px;background:#fff;cursor:zoom-in;flex:none',onClick:()=>scPreview(p.p)}))):null,
+    h('div',{class:'row wrap'},save?h('button',{type:'button',class:'btn p',onClick:()=>openScanner(pages,save)},'📷 '+(pages.length?L('Scan / edit pages','تصوير / تعديل الصفحات'):L('Scan operation file','تصوير ملف التشغيل'))):null,
+      pages.length?h('button',{type:'button',class:'btn s',onClick:async e=>{const b=e.currentTarget;b.disabled=true;try{await opFilePdf(pages,fname)}catch(err){alert(err.message||err)}b.disabled=false}},'⬇ PDF'):null))}
+/* رسم دائري لعيوب الأقسام (Canvas → صورة) — يظهر في الشاشة وفي الـPDF لأن html2canvas لا يدعم conic-gradient */
+const LINE_PIE_COLORS=['#2563a6','#49a65a','#e59a32','#c9473c','#8b6bb1','#269aa0','#d4a017','#6b7280'];
+function linePie(parts,total,size){const R=2,S2=size*R,c=document.createElement('canvas');c.width=c.height=S2;const x=c.getContext('2d'),cx=S2/2,r=cx-3*R,ri=r*.55,live=parts.filter(p=>p.v>0);
+  if(!total){x.fillStyle='#e5e7eb';x.beginPath();x.arc(cx,cx,r,0,Math.PI*2);x.fill()}
+  else{let a=-Math.PI/2;live.forEach(p=>{const b=a+p.v/total*Math.PI*2;x.fillStyle=p.c;x.beginPath();x.moveTo(cx,cx);x.arc(cx,cx,r,a,b);x.closePath();x.fill();if(live.length>1){x.strokeStyle='#fff';x.lineWidth=2*R;x.stroke()}a=b})}
+  x.fillStyle='#fff';x.beginPath();x.arc(cx,cx,ri,0,Math.PI*2);x.fill();
+  if(total){let a=-Math.PI/2;x.textAlign='center';x.textBaseline='middle';x.font=`bold ${11*R}px Arial`;live.forEach(p=>{const sw=p.v/total*Math.PI*2,m=a+sw/2;a+=sw;if(p.v/total<.07)return;x.fillStyle='#fff';x.fillText(Math.round(p.v/total*100)+'%',cx+Math.cos(m)*(r+ri)/2,cx+Math.sin(m)*(r+ri)/2)})}
+  x.textAlign='center';x.textBaseline='middle';x.fillStyle='#172b1a';x.font=`bold ${22*R}px Arial`;x.fillText(String(total),cx,cx-6*R);x.font=`600 ${10*R}px Arial`;x.fillStyle='#55624f';x.fillText(L('Defects','عيوب'),cx,cx+12*R);
+  return h('img',{src:c.toDataURL('image/png'),width:size,height:size,alt:'',style:`width:${size}px;height:${size}px;display:block;justify-self:center`})}
+
 function insFilesCard(Di){
  const box=h('div',{class:'list'}),msg=h('p',{class:'hint cloud-msg'}),title=h('h3',{},''),linkBox=h('div');let rows=FILE_ROWS_CACHE;
  const say=(en,ar)=>{msg.textContent=L(en,ar)},sayErr=e=>{msg.textContent=L('Error: ','خطأ: ')+((e&&e.message)||e)};
@@ -3193,9 +3347,14 @@ function parseSpoken(text){
     const nx=items[i+1];let sg='';if(nx&&nx.t==='s'){sg=nx.s;nx.consumed=true}else if(pre){sg=pre;pre=null}
     out.push({v:spFmt(it.v)+sg})}
   return out}
+/* بوصة: يحوّل الرقم العشري لأقرب 1/8 بوصة (0.25 → 1/4 ، 1.5 → 1 1/2) */
+function inFrac(v){let w=Math.floor(v),e=Math.round((v-w)*8);if(e===8){w++;e=0}if(!e)return String(w);let n=e,d=8;while(n%2===0){n/=2;d/=2}return(w?w+' ':'')+n+'/'+d}
+/* سنتي: 0.5 → نص، 1.5 → 1 ونص */
+const cmTxt=v=>S.lang==='ar'?(v===0.5?'نص':Number.isInteger(v)?String(v):Math.floor(v)+' ونص'):String(v);
 function measureMode(kind,onClose){
   /* order used on the floor: piece 1 -> every point (Waist, Back, Sleeve), piece 2 -> every point ..., then the next size */
-  const blocks=D.meas[kind],GS=[0,4,8,12];let b=0,g=0,k=0,r=0,sgn='-',listening=false,rec=null,heard='',note='';const hist=[];
+  const blocks=D.meas[kind],GS=[0,4,8,12];if(!D.measUnit)D.measUnit=LS.get('meas-unit')||'cm';const unit=()=>D.measUnit==='inch'?'inch':'cm';
+  let b=0,g=0,k=0,r=0,sgn='-',listening=false,rec=null,heard='',note='';const hist=[];
   if(!(D.measPer>=1&&D.measPer<=4))D.measPer=4;
   const per=()=>D.measPer,lim=()=>Math.min(per(),MG[g]),rows=()=>blocks[b].rows,cur=()=>rows()[r].c,idx=()=>GS[g]+k;
   outer:for(let bi=0;bi<blocks.length;bi++)for(let gi=0;gi<4;gi++)for(let ki=0;ki<Math.min(per(),MG[gi]);ki++)for(let ri=0;ri<blocks[bi].rows.length;ri++)if(!blocks[bi].rows[ri].c[GS[gi]+ki]){b=bi;g=gi;k=ki;r=ri;break outer}
@@ -3204,7 +3363,7 @@ function measureMode(kind,onClose){
   const nextPiece=()=>{r=0;k++;if(k>=lim())nextSize()};
   const adv=()=>{r++;if(r>=rows().length){r=0;k++;if(k>=lim()){nextSize();if(note)k=lim()-1,r=rows().length-1;return}}note=''};
   const back=()=>{r--;if(r<0){k--;if(k<0){g--;if(g<0){b--;if(b<0){b=0;g=0;k=0;r=0;return}g=3}k=lim()-1}r=rows().length-1}};
-  const put=v=>{cur()[idx()]=v;dirty=true;hist.push([b,g,k,r]);adv()};
+  const put=v=>{if(unit()==='inch'){const m=/^(\d+(?:\.\d+)?)([+-]?)$/.exec(String(v).trim());if(m&&num(m[1])>0)v=inFrac(num(m[1]))+m[2]}cur()[idx()]=v;dirty=true;hist.push([b,g,k,r]);adv()};
   const apply=items=>{items.forEach(it=>{if(it.c==='SETSIZE'){blocks[b].heads[g]=it.v;dirty=true}
     else if(it.v!==undefined)put(it.v);
     else if(it.c==='SKIP'||it.c==='ROW')adv();else if(it.c==='BACK')back();
@@ -3254,15 +3413,17 @@ function measureMode(kind,onClose){
     }catch(e){listening=false;stat.textContent=L('Could not start speech recognition. Try Google Chrome on HTTPS.','تعذر بدء التعرف على الصوت. جرّب Google Chrome مع رابط HTTPS.');draw()}
   }
   micB.addEventListener('click',()=>listening?stopL():startL());lang.addEventListener('change',()=>{if(listening){stopL();startL()}});
-  const KP=[0.25,0.5,0.75,1,1.25,1.5,2,2.5,3,4,5,6],kp=h('div',{class:'mkp'}),sgnB=h('div',{class:'row',style:'gap:8px'});
+  const KP_CM=[0.5,1,1.5,2,2.5,3,3.5,4,4.5,5,6,7],KP_IN=['1/8','1/4','3/8','1/2','5/8','3/4','7/8','1','1 1/8','1 1/4','1 1/2','2'];
+  const kp=h('div',{class:'mkp'}),sgnB=h('div',{class:'row',style:'gap:8px'}),unitB=h('div',{class:'row',style:'gap:8px'});
   const drawSgn=()=>sgnB.replaceChildren(h('button',{type:'button',class:'btn'+(sgn==='-'?' on':''),style:'flex:1;min-height:54px;font-size:24px',onClick:()=>{sgn='-';drawSgn()}},'−'),h('button',{type:'button',class:'btn'+(sgn==='+'?' on':''),style:'flex:1;min-height:54px;font-size:24px',onClick:()=>{sgn='+';drawSgn()}},'+'));drawSgn();
-  kp.append(h('button',{type:'button',class:'btn p',style:'min-height:54px',onClick:()=>apply([{v:'0'}])},'0 ✓'),...KP.map(v=>h('button',{type:'button',class:'btn',style:'min-height:54px;font-size:17px;font-weight:700',onClick:()=>apply([{v:spFmt(v)+sgn}])},String(v))));
+  const drawKp=()=>{unitB.replaceChildren(...[['cm',L('Centimeter','سنتي')],['inch',L('Inch','بوصة')]].map(([u,t])=>h('button',{type:'button',class:'btn'+(unit()===u?' on':''),style:'flex:1;min-height:50px;font-size:18px;font-weight:700',onClick:()=>{D.measUnit=u;LS.set('meas-unit',u);dirty=true;drawKp()}},t)));
+    kp.replaceChildren(h('button',{type:'button',class:'btn p',style:'min-height:54px',onClick:()=>apply([{v:'0'}])},'0 ✓'),...(unit()==='inch'?KP_IN:KP_CM).map(v=>h('button',{type:'button',class:'btn',style:'min-height:54px;font-size:17px;font-weight:700',onClick:()=>apply([{v:(typeof v==='number'?spFmt(v):v)+sgn}])},typeof v==='number'?cmTxt(v):v)))};drawKp();
   const custom=h('input',{placeholder:L('Type e.g. 1.25- or 82.5','اكتب مثلاً 1.25- أو 82.5'),style:'flex:1;color:#000'});const addC=()=>{const t=custom.value.trim();if(!t)return;apply([{v:t}]);custom.value=''};custom.addEventListener('keydown',e=>{if(e.key==='Enter')addC()});
   const nb=(l,fn)=>h('button',{type:'button',class:'btn',style:'flex:1 1 40%;min-height:46px',onClick:fn},l);
   const ov=h('div',{class:'mvo'},h('div',{class:'row',style:'justify-content:space-between;align-items:center'},title,h('button',{type:'button',class:'btn',onClick:()=>{stopL();ov.remove();onClose&&onClose()}},'✔ '+L('Done','تم'))),
     h('div',{class:'row',style:'align-items:center;gap:8px'},sizeIn,perB),prev,nextEl,hearEl,noteEl,
     SR?h('div',{class:'row wrap',style:'align-items:center'},micB,lang):h('div',{class:'warn'},L('Voice recognition is not available here (use Chrome on Android). The keypad works everywhere.','التعرف على الصوت غير متاح هنا (استخدم Chrome على أندرويد). الأزرار تعمل في كل مكان.')),stat,
-    sgnB,kp,h('div',{class:'row'},custom,h('button',{type:'button',class:'btn p',onClick:addC},'↵')),
+    unitB,sgnB,kp,h('div',{class:'row'},custom,h('button',{type:'button',class:'btn p',onClick:addC},'↵')),
     h('div',{class:'row wrap'},nb('◀ '+L('Back','رجوع'),()=>{back();draw()}),nb(L('Skip','تخطي')+' ▶',()=>{adv();draw()}),nb('⤵ '+L('Next piece','القطعة التالية'),()=>apply([{c:'PIECE'}])),nb('⇥ '+L('Next size','المقاس التالي'),()=>apply([{c:'SIZE'}])),nb('⇩ '+L('Next table','الجدول التالي'),()=>apply([{c:'TABLE'}])),nb('⌫ '+L('Clear cell','مسح الخانة'),()=>{cur()[idx()]='';dirty=true;draw()})),
     h('div',{class:'hint',style:'color:#9fb3c6'},L('Order: piece 1 → every point, then piece 2 → every point, then the next size. Say: “نص ناقص”, “واحد زائد”, “صفر” · commands: التالي، رجوع، امسح، قطعة جديدة، مقاس جديد، مقاس 24، جدول جديد، وقف','الترتيب: القطعة 1 كل النقاط ثم القطعة 2 ثم المقاس التالي. قل: «نص ناقص»، «واحد زائد»، «صفر» · أوامر: التالي، رجوع، امسح، قطعة جديدة، مقاس جديد، مقاس 24، جدول جديد، وقف')));
   document.body.append(ov);draw()}
@@ -3318,46 +3479,52 @@ function reportPages(i,ed){
   if(i.inspectionKind==='line'){
     const qty=d=>Math.max(0,num(d.pieces)||num(d.occurrences)||0),totalPieces=num(i.orderQty)||0,actual=num(i.actualQty)||0;
     const deptMap=new Map(),defRows=[];let defectTotal=0;
-    (i.defs||[]).forEach(d=>{const q=qty(d);defectTotal+=q;const dep=d.deptName||d.deptAr||L('Unassigned','غير محدد');deptMap.set(dep,(deptMap.get(dep)||0)+q);defRows.push({name:defNm(d),qty:q,dept:dep})});
-    const deptRows=[...deptMap.entries()].sort((a,b)=>b[1]-a[1]);const deptTotal=deptRows.reduce((a,x)=>a+x[1],0)||0;
-    const palette=['#2563a6','#49a65a','#e59a32','#c9473c','#8b6bb1','#269aa0'];let acc=0;
-    const conic=deptRows.length?`conic-gradient(${deptRows.map(([n,v],k)=>{const a=acc/Math.max(1,deptTotal)*100;acc+=v;return `${palette[k%palette.length]} ${a}% ${acc/Math.max(1,deptTotal)*100}%`}).join(',')})`:'#e5e7eb';
-    const section=(t,...kids)=>h('section',{style:'margin-top:10px'},h('div',{style:'background:#b7d89e;color:#142516;font-weight:800;padding:5px 8px;border-radius:2px;font-size:13px'},t),...kids);
-    const gridTable=(headers,rows)=>h('table',{style:'width:100%;border-collapse:collapse;font-size:10px;margin-top:4px'},h('thead',{},h('tr',{},headers.map(x=>h('th',{style:'background:#c6e2b1;border:1px solid #9ca3af;padding:5px;text-align:center'},x)))),h('tbody',{},rows.map(r=>h('tr',{},r.map(x=>h('td',{style:'border:1px solid #aab0b5;padding:4px 6px;text-align:center'},x))))));
-    const infoRows=[
-      [L('Date','التاريخ'),fmtDate(i.date),L('Style','الستايل'),i.style||'—'],
-      [L('Customer','العميل'),i.customer||'—',L('Sales Order','أمر البيع'),i.salesOrder||'—'],
-      [L('PO Customer','PO العميل'),i.poCustomer||'—',L('Item','الصنف'),gName(i.garmentType).toUpperCase()],
-      [L('Model','الموديل'),i.model||'—',L('Actual Quantity','الكمية الفعلية'),actual||'—'],
-      [L('Quantity','الكمية'),totalPieces||'—',L('Sample Size','حجم العينة'),i.sampleSize||'—'],
-      [L('Order Number / BO','رقم الأوردر / BO'),i.orderNo||'—',L('Inspector','المفتش'),i.inspectorName||'—']
-    ];
-    const info=h('div',{style:'display:grid;grid-template-columns:1fr 1fr;gap:3px 18px;margin:8px 0'},infoRows.map(r=>h('div',{style:'display:grid;grid-template-columns:38% 62%;font-size:10px;padding:2px 0;border-bottom:1px solid #e5e7eb'},h('b',{},r[0]+':'),h('span',{},r[1]),h('b',{},r[2]+':'),h('span',{},r[3]))));
-    const metrics=h('div',{style:'display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin:8px 0'},[
-      [L('Total Pieces','إجمالي القطع'),totalPieces,'#164e79'],[L('Actual Quantity','الكمية الفعلية'),actual,'#398b49'],[L('Defects Found','العيوب المكتشفة'),defectTotal,'#c83b3b'],[L('Line Defect Rate','نسبة عيوب الخط'),(actual||totalPieces)?(defectTotal/(actual||totalPieces)*100).toFixed(1)+'%':'—','#d9e9f8']
-    ].map(([t,v,c])=>h('div',{style:`background:${c};color:${c==='#d9e9f8'?'#123':'#fff'};border-radius:5px;padding:8px 6px;text-align:center`},h('div',{style:'font-size:9px;font-weight:700'},t),h('b',{style:'font-size:17px'},String(v)))));
-    const depViz=h('div',{style:'display:grid;grid-template-columns:1fr 150px;gap:10px;align-items:center;padding:8px 4px'},
-      h('div',{},deptRows.map(([n,v],k)=>h('div',{style:'display:grid;grid-template-columns:1fr 36px 42px;gap:6px;padding:3px 0;font-size:10px'},h('span',{},n),h('b',{},v),h('span',{},deptTotal?(v/deptTotal*100).toFixed(0)+'%':'0%'))),h('div',{style:'font-weight:800;border-top:1px solid #aab0b5;padding-top:4px;font-size:10px'},L('Total defects','إجمالي العيوب')+': '+defectTotal)),
-      h('div',{style:`width:138px;height:138px;border-radius:50%;background:${conic};border:1px solid #ddd;justify-self:center`}));
+    (i.defs||[]).forEach(d=>{const q=qty(d);defectTotal+=q;const dep=(S.lang==='ar'?(d.deptAr||d.deptName):(d.deptName||d.deptAr))||L('Unassigned','غير محدد');deptMap.set(dep,(deptMap.get(dep)||0)+q);defRows.push({name:defNm(d),qty:q,dept:dep})});
+    const deptRows=[...deptMap.entries()].filter(x=>x[1]>0).sort((a,b)=>b[1]-a[1]);const deptTotal=deptRows.reduce((a,x)=>a+x[1],0);
+    const palette=LINE_PIE_COLORS,G='#b7d89e',G2='#eef5e8',INK='#172b1a';
+    const section=(t,...kids)=>h('section',{style:'margin-top:12px'},h('div',{style:`background:${G};color:#142516;font-weight:800;padding:6px 10px;border-radius:4px 4px 0 0;font-size:12.5px`},t),h('div',{style:'border:1px solid #cfdcc5;border-top:0;border-radius:0 0 4px 4px;padding:8px'},...kids));
+    const gridTable=(headers,rows)=>h('table',{style:'width:100%;border-collapse:collapse;font-size:10.5px'},h('thead',{},h('tr',{},headers.map(x=>h('th',{style:'background:#c6e2b1;border:1px solid #9ca3af;padding:5px;text-align:center'},x)))),h('tbody',{},rows.map((r,k)=>h('tr',{style:k%2?'background:#f8faf6':''},r.map(x=>h('td',{style:'border:1px solid #c3c9bf;padding:4px 6px;text-align:center'},x))))));
+    const tile=(t,v,span)=>{const empty=v==null||v===''||v==='—';return h('div',{style:`grid-column:span ${span||1};border:1px solid #d6dccf;border-top:3px solid #8fbf6e;border-radius:5px;padding:6px 9px;background:#fbfdf9;min-height:44px;box-sizing:border-box;min-width:0`},
+      h('div',{style:'font-size:8.5px;font-weight:700;color:#5b6b55;text-transform:uppercase;letter-spacing:.3px;margin-bottom:3px'},t),
+      h('div',{style:`font-size:12px;font-weight:700;color:${empty?'#a3ab9e':INK};word-break:break-word;line-height:1.25`},empty?'—':String(v)))};
+    const info=h('div',{style:'display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:7px'},
+      tile(L('Date','التاريخ'),fmtDate(i.date)),tile(L('Customer','العميل'),i.customer,2),tile(L('PO Customer','PO العميل'),i.poCustomer),
+      tile(L('Order No. / BO','رقم الأوردر / BO'),i.orderNo),tile(L('Sales Order','أمر البيع'),i.salesOrder),tile(L('Item','الصنف'),gName(i.garmentType).toUpperCase()),tile(L('Style','الستايل'),i.style),
+      tile(L('Model','الموديل'),i.model),tile(L('Sample Size','حجم العينة'),i.sampleSize),tile(L('Inspector','المفتش'),i.inspectorName,2));
+    const base=actual||totalPieces,rate=base?(defectTotal/base*100).toFixed(1)+'%':'—';
+    const metrics=h('div',{'data-live':'lmet',style:'display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-top:12px'},[
+      [L('Total Pieces','إجمالي القطع'),totalPieces,'#164e79'],[L('Actual Quantity','الكمية الفعلية'),actual,'#398b49'],[L('Defects Found','العيوب المكتشفة'),defectTotal,'#c83b3b'],[L('Line Defect Rate','نسبة عيوب الخط'),rate,'#d9822b']
+    ].map(([t,v,c])=>h('div',{style:`background:${c};color:#fff;border-radius:6px;padding:9px 6px;text-align:center`},h('div',{style:'font-size:9.5px;font-weight:700'},t),h('b',{style:'font-size:18px;display:block;margin-top:3px'},String(v)))));
+    const legend=deptRows.length?deptRows.map(([n,v],k)=>h('div',{style:'display:grid;grid-template-columns:12px minmax(0,1fr) 34px 42px;gap:7px;align-items:center;padding:4px 0;font-size:10.5px;border-bottom:1px dashed #dfe6d8'},h('span',{style:`width:12px;height:12px;border-radius:3px;background:${palette[k%palette.length]}`}),h('span',{},n),h('b',{style:'text-align:center'},String(v)),h('span',{style:'text-align:end'},(v/deptTotal*100).toFixed(0)+'%'))):h('div',{style:'font-size:10.5px;color:#666;padding:6px 0'},L('No defects recorded yet.','لا توجد عيوب مسجلة بعد.'));
+    const depViz=h('div',{style:'display:grid;grid-template-columns:minmax(0,1fr) 170px;gap:14px;align-items:center'},
+      h('div',{},legend,h('div',{style:'font-weight:800;padding-top:6px;font-size:10.5px'},L('Total defects','إجمالي العيوب')+': '+defectTotal)),
+      linePie(deptRows.map(([n,v],k)=>({v,c:palette[k%palette.length]})),deptTotal,160));
     const comment=ed?ed.cm(0,i.comment||'',String(i.comment||'').split('\n')):(i.comment||'—');
-    const lineEdit=ed?h('div',{class:'form',style:'margin:8px 0;padding:8px;border:1px solid #d4dfcf;border-radius:5px'},
-      h('div',{class:'row wrap'},h('label',{},L('Customer','العميل'),ed.cust()),h('label',{},L('PO Customer','PO العميل'),ed.inp('poCustomer',{placeholder:'PO'})),h('label',{},L('Model','الموديل'),ed.inp('model',{})),h('label',{},L('Item','الصنف'),ed.item())),
-      h('div',{class:'row wrap'},h('label',{},L('Style','الستايل'),ed.inp('style',{})),h('label',{},L('Sales Order','أمر البيع'),ed.inp('salesOrder',{})),h('label',{},L('Quantity','الكمية'),ed.inp('orderQty',{type:'number',min:0})),h('label',{},L('Actual Quantity','الكمية الفعلية'),ed.inp('actualQty',{type:'number',min:0})),h('label',{},L('Date','التاريخ'),ed.inp('date',{type:'datetime-local'}))),ed.basics(),ed.lineDefEntry()):null;
-    p1=h('div',{class:ed?'sheet':'rpage',style:'background:#fff;color:#111;padding:18px 20px;box-sizing:border-box;font-family:Arial,sans-serif'},
-      h('div',{style:'border-radius:3px;background:#b7d89e;padding:8px 10px;margin-bottom:8px'},logo,h('div',{style:'font-size:19px;font-weight:800;letter-spacing:.2px;color:#172b1a;margin-top:3px'},'LINE INSPECTION REPORT'),h('div',{style:'font-size:11px;font-weight:600;color:#31432e;font-style:italic'},'Inline Quality Check')),
+    const fl=(t,el)=>h('label',{style:'display:flex;flex-direction:column;gap:3px;min-width:0'},t,el);
+    const lineEdit=ed?h('div',{class:'form',style:'margin:0 0 14px;padding:12px;border:1px solid #cfdcc5;border-radius:8px;background:#f7faf4'},
+      h('div',{style:`font-weight:800;font-size:15px;margin-bottom:10px;color:${INK}`},'✏️ '+L('Inspection data','بيانات الفحص')),
+      h('div',{style:'display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px 12px;align-items:end'},
+        fl(L('Customer','العميل'),ed.cust()),fl(L('PO Customer','PO العميل'),ed.inp('poCustomer',{placeholder:'PO'},true)),fl(L('Model','الموديل'),ed.inp('model',{},true)),fl(L('Item','الصنف'),ed.item()),
+        fl(L('Style','الستايل'),ed.inp('style',{},true)),fl(L('Sales Order','أمر البيع'),ed.inp('salesOrder',{},true)),fl(L('Quantity','الكمية'),ed.inp('orderQty',{type:'number',min:0},true)),fl(L('Actual Quantity','الكمية الفعلية'),ed.inp('actualQty',{type:'number',min:0},true)),fl(L('Date','التاريخ'),ed.inp('date',{type:'datetime-local'},true))),
+      h('div',{style:'margin-top:10px'},ed.basics()),ed.lineDefEntry(),
+      h('div',{style:'font-weight:800;font-size:13px;margin:16px 0 0;color:#31432e;border-top:1px dashed #cfdcc5;padding-top:10px'},'👁 '+L('Report preview (updates as you type)','معاينة التقرير (تتحدث أثناء الكتابة)'))):null;
+    p1=h('div',{class:ed?'sheet':'rpage',style:'background:#fff;color:#111;padding:18px 22px;box-sizing:border-box;font-family:Arial,sans-serif'},
       lineEdit,
-      section(L('Info','البيانات'),info),metrics,
-      section(L('Details of Defect Found — QTY','تفاصيل العيوب — الكمية'),gridTable([L('Defect Name','اسم العيب'),L('QTY','الكمية'),L('Department','القسم')],defRows.length?defRows.map(r=>[r.name,r.qty,r.dept]):[['—','0','—']]),h('div',{style:'text-align:right;font-weight:800;font-size:11px;padding:4px'},L('Defect Total','إجمالي العيوب')+': '+defectTotal)),
-      section(L('Total Defects by Department','إجمالي العيوب حسب القسم'),depViz),
-      section(L('Inspector Comment','تعليق المفتش'),h('div',{style:'border:1px solid #b7c1b0;background:#f5f7f3;padding:9px;font-size:10px;min-height:48px'},comment||'—')),
-      h('div',{style:'border:1px solid #cbd5c0;background:#f5f7f3;padding:8px;margin-top:9px;font-size:11px'},h('b',{},L('Inspector','المفتش')+': '),i.inspectorName||'—',h('div',{style:'margin-top:4px'},h('b',{},L('From','من')+': '),S.settings.fromText||S.settings.factoryName||'—')),
+      h('div',{style:`display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;border-radius:6px;background:${G};padding:10px 14px`},logo,
+        h('div',{style:'text-align:end'},h('div',{style:`font-size:20px;font-weight:800;color:${INK}`},'LINE INSPECTION REPORT'),h('div',{style:'font-size:11px;font-weight:600;color:#31432e;font-style:italic'},'Inline Quality Check'),h('div',{style:'font-size:10px;color:#31432e;margin-top:2px'},i.id))),
+      h('div',{'data-live':'linf'},section(L('Info','البيانات'),info)),metrics,
+      h('div',{'data-live':'ldef'},section(L('Details of Defect Found — QTY','تفاصيل العيوب — الكمية'),gridTable([L('Defect Name','اسم العيب'),L('QTY','الكمية'),L('Department','القسم')],defRows.length?defRows.map(r=>[r.name,r.qty,r.dept]):[['—','0','—']]),h('div',{style:'text-align:end;font-weight:800;font-size:11px;padding:6px 2px 0'},L('Defect Total','إجمالي العيوب')+': '+defectTotal))),
+      h('div',{'data-live':'ldep'},section(L('Total Defects by Department','إجمالي العيوب حسب القسم'),depViz)),
+      section(L('Inspector Comment','تعليق المفتش'),h('div',{style:'background:#f5f7f3;padding:9px;font-size:10.5px;min-height:48px'},comment||'—')),
+      h('div',{style:'display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;border:1px solid #cbd5c0;background:#f5f7f3;padding:8px 10px;margin-top:12px;font-size:11px;border-radius:4px'},h('div',{},h('b',{},L('Inspector','المفتش')+': '),i.inspectorName||'—'),h('div',{},h('b',{},L('From','من')+': '),S.settings.fromText||S.settings.factoryName||'—')),
       ed?[h('div',{class:'phead'},T_DEF),ed.defPhotos()]:null,ed?[h('div',{class:'phead'},T_ITEM),ed.itemPhotos()]:null,ed?ed.meas():null);
   }
   const pages=[p1];
   if(!ed){const pd=padPages(photos,setOf(i).minDefPages??2),pi=padPages(ip,setOf(i).minItemPages??0);
     for(let k=0;k<pd.length;k+=15)pages.push(h('div',{class:'rpage'},pblock(pd.slice(k,k+15),T_DEF,defCap)));
     for(let k=0;k<pi.length;k+=15)pages.push(h('div',{class:'rpage'},pblock(pi.slice(k,k+15),T_ITEM,x=>x.cap)));
-    if(i.measOn)measPages(i).forEach(x=>pages.push(x))}
+    if(i.measOn)measPages(i).forEach(x=>pages.push(x));
+    (i.opFile||[]).forEach((x,k,a)=>pages.push(h('div',{class:'rpage',style:'display:flex;flex-direction:column'},h('div',{class:'phead'},L('Operation File','ملف التشغيل')+(a.length>1?` (${k+1}/${a.length})`:'')),h('div',{style:'flex:1;min-height:0;display:flex;align-items:center;justify-content:center;padding:6px'},h('img',{src:x.p,style:'max-width:100%;max-height:1000px;object-fit:contain;border:1px solid #ddd'})))))}
   return pages}
 /* ---------- Excel export (same design as the PDF / the factory's AQL Report sheet) ---------- */
 function cropCover(src,w,h){return new Promise((res,rej)=>{const im=new Image();im.onload=()=>{const c=document.createElement('canvas');c.width=w*2;c.height=h*2;const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);
@@ -3532,6 +3699,7 @@ function vReport(){const id=ROUTE.split('/')[2],i=S.ins.find(x=>x.id===id);if(!i
   return h('div',{},h('div',{class:'rtools noprint'},
     pdfActions(()=>makePdf(i),()=>fname,{after:async(k,how)=>{await dlmMark([i],how);await audit(k==='dl'?'report_pdf_downloaded':'report_pdf_shared',i.id);render()}}),h('div',{style:'flex:1 1 100%'},dlmChip(i)),
     h('button',{class:'btn',onClick:e=>run(e.currentTarget,async()=>{dl(await makeXlsx(i),fname.replace(/\.pdf$/,'.xlsx'));await audit('report_xlsx_downloaded',i.id)})},'📊 '+L('Download Excel','تحميل Excel')),h('button',{class:'btn',onClick:()=>pdfPrint(reportFileBase(i))},'🖨 '+L('Print','طباعة')),(isMgr()&&['approved','rejected'].includes(i.status)?h('button',{class:'btn',onClick:()=>reopenIns(i)},'🔓 '+L('Reopen for correction','إعادة فتح للتصحيح')):null),(isMgr()&&i.orderNo?h('a',{class:'btn',href:'#/compare/'+encodeURIComponent(i.orderNo)},'⚖️ '+L('Compare with customer report','مقارنة مع تقرير العميل')):null),h('a',{class:'btn',href:'#/i/'+i.id},L('Open record','فتح السجل'))),
+    i.inspectionKind!=='line'&&(isMgr()||mine(i))?opFileCard(i,async p=>{await opFileStore(i.id,p);render()}):null,
     h('div',{class:'rwrap'},pages))}
 /* ---------- members, sign-in, manager panel (this device only) ---------- */
 const hash53=(str,seed=0)=>{let h1=0xdeadbeef^seed,h2=0x41c6ce57^seed;for(let i=0,ch;i<str.length;i++){ch=str.charCodeAt(i);h1=Math.imul(h1^ch,2654435761);h2=Math.imul(h2^ch,1597334677)}h1=Math.imul(h1^(h1>>>16),2246822507)^Math.imul(h2^(h2>>>13),3266489909);h2=Math.imul(h2^(h2>>>16),2246822507)^Math.imul(h1^(h1>>>13),3266489909);return(4294967296*(2097151&h2)+(h1>>>0)).toString(16)};
