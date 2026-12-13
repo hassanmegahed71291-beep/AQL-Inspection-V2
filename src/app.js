@@ -173,7 +173,9 @@ const pgImg=(src,onClick)=>h('div',{class:'pgw',style:'--u:url("'+String(src).re
 const photoStrip=(photos,onDel,ro,onAdd)=>h('div',{},h('div',{class:'thumbs'},photos.map((p,i)=>h('div',{class:'thumb'},h('img',{src:p,onClick:()=>window.open(p)}),ro?null:h('button',{type:'button',onClick:()=>onDel(i)},'×')))),
   ro?null:h('div',{class:'row wrap',style:'margin-top:6px'},h('button',{type:'button',class:'btn s',onClick:()=>pickPhotos(true,onAdd)},'📷 '+L('Camera','الكاميرا')),h('button',{type:'button',class:'btn s',onClick:()=>pickPhotos(false,onAdd)},'🖼 '+L('Gallery','المعرض'))));
 /* ---------- shell ---------- */
-function render(){document.documentElement.lang=S.lang;document.documentElement.dir=S.lang==='ar'?'rtl':'ltr';
+function render(){/* الثيم الأخضر لكل الصفحات ما عدا فحص AQL والخط والعينات وتقاريرهم */
+  {const _a=ROUTE.split('/')[1]||'',gx=!!(S.me&&S.members.length)&&!['new','line','sample','i','report'].includes(_a);document.documentElement.classList.toggle('gx',gx);const _tc=document.querySelector('meta[name=theme-color]');if(_tc)_tc.content=gx?'#b7d89e':'#0f1b2d'}
+  document.documentElement.lang=S.lang;document.documentElement.dir=S.lang==='ar'?'rtl':'ltr';
   if(!S.members.length){$('#app').replaceChildren(vSetup());return}if(!S.me){$('#app').replaceChildren(vLogin());return}
   const navs=NAV.filter(n=>(isMgr()?!NAV_IN_SETTINGS.includes(n[0]):!MGRNAV.includes(n[0]))&&(n[0]!=='#/uncle'||uaAllowed())).map(n=>n[0]==='#/uncle'?[n[0],n[1],uaName(),uaName()]:n),outBtn=h('button',{class:'btn ghost s',onClick:signOut},'⎋ '+L('Sign out','خروج'));
   const scrollSnapshot=LIB_EDIT_SCROLL||captureScrollState(),hash=ROUTE,a='#/'+(hash.split('/')[1]||'');
@@ -322,21 +324,21 @@ function vList(rep){const F=keepView('list'+(rep?'R':'A'),{q:'',st:[],g:[],cu:[]
         :[h('button',{type:'button',class:'btn s p',onClick:e=>{e.stopPropagation();go('#/i/'+i.id)}},'📂 '+L('Open','فتح')),
           (isMgr()||(mine(i)&&EDIT.includes(i.status)))?h('button',{type:'button',class:'btn s d',onClick:e=>{e.stopPropagation();toTrash(i)}},'🗑 '+L('Delete','مسح')):null]))):[h('div',{class:'card empty'},h('h2',{},trash?L('Trash is empty','السلة فارغة'):L('No inspections found','لا توجد فحوصات')))]))};
   fill();
-  return h('div',{},rep?null:archTabs('archive'),h('div',{class:'row wrap'},h('input',{placeholder:L('Search ID, order, customer, model, inspector','ابحث بالرقم أو الطلبية أو العميل أو الموديل أو المفتش'),onInput:e=>{F.q=e.target.value;fill()}}),
-    (()=>{const vis=()=>(F.trash?S.trash:S.ins).filter(i=>isMgr()||mine(i)),ch=()=>fill();return[
-      msBtn(L('Status','الحالة'),()=>['draft','in_progress','pending_review','approved','rejected'].map(s=>[s,stL(s)]),F.st,ch),
-      msBtn(L('Customer','العميل'),()=>customerList().map(c=>[c,c]),F.cu,ch),
-      msBtn('PO',()=>msOptsOf(vis(),'po'),F.po,ch),
-      msBtn(L('Model','الموديل'),()=>msOptsOf(vis(),'model'),F.mo,ch),
-      msBtn(L('Month','الشهر'),()=>msOptsOf(vis(),'mon'),F.mn,ch),
-      msBtn(L('Week','الأسبوع'),()=>msOptsOf(vis(),'wk'),F.wk,ch),
-      msBtn(L('Day','اليوم'),()=>msOptsOf(vis(),'day'),F.dy,ch),
-      msBtn(L('Day type','نوع اليوم'),OT_OPTS,F.ot,ch),
-      msBtn(L('Garment','القطعة'),()=>GT.map(g=>[g,gName(g)]),F.g,ch),
-      msBtn(L('Inspection No.','عدد الفحص'),RND_OPTS,F.rd,ch),
-      msBtn(L('Inspection Type','نوع الفحص'),TYPE_OPTS,F.ty,ch),
-      isMgr()?msBtn(L('Inspector','المفتش'),()=>inspectorList().map(c=>[c,c]),F.ins,ch):null,
-      h('button',{type:'button',class:'btn s',onClick:()=>{VS['list'+(rep?'R':'A')]=null;render()}},'✖ '+L('Clear filters','مسح الفلاتر'))]})(),tb,vb,fb),h('div',{class:'row wrap'},banner,emptyBtn),box)}
+  return h('div',{},rep?null:archTabs('archive'),(()=>{const vis=()=>(F.trash?S.trash:S.ins).filter(i=>isMgr()||mine(i)),ch=()=>fill();
+      const fp=fpanel([
+        msBtn(L('Status','الحالة'),()=>['draft','in_progress','pending_review','approved','rejected'].map(s=>[s,stL(s)]),F.st,ch),
+        msBtn(L('Customer','العميل'),()=>customerList().map(c=>[c,c]),F.cu,ch),
+        msBtn('PO',()=>msOptsOf(vis(),'po'),F.po,ch),
+        msBtn(L('Model','الموديل'),()=>msOptsOf(vis(),'model'),F.mo,ch),
+        msBtn(L('Month','الشهر'),()=>msOptsOf(vis(),'mon'),F.mn,ch),
+        msBtn(L('Week','الأسبوع'),()=>msOptsOf(vis(),'wk'),F.wk,ch),
+        msBtn(L('Day','اليوم'),()=>msOptsOf(vis(),'day'),F.dy,ch),
+        msBtn(L('Day type','نوع اليوم'),OT_OPTS,F.ot,ch),
+        msBtn(L('Garment','القطعة'),()=>GT.map(g=>[g,gName(g)]),F.g,ch),
+        msBtn(L('Inspection No.','عدد الفحص'),RND_OPTS,F.rd,ch),
+        isMgr()?msBtn(L('Inspector','المفتش'),()=>inspectorList().map(c=>[c,c]),F.ins,ch):null],F,
+        [h('button',{type:'button',class:'btn s fclear',onClick:()=>{VS['list'+(rep?'R':'A')]=null;render()}},'✖ '+L('Clear filters','مسح الفلاتر'))]);
+      return h('div',{class:'fbar'},h('div',{class:'frow'},h('input',{placeholder:L('Search ID, order, customer, model, inspector','ابحث بالرقم أو الطلبية أو العميل أو الموديل أو المفتش'),onInput:e=>{F.q=e.target.value;fill()}}),fp.tb),ftypeChips(F.ty,ch),fp.sum,fp.panel,h('div',{class:'frow wrapx'},tb,vb,fb))})(),h('div',{class:'row wrap'},banner,emptyBtn),box)}
 /* ---------- analytics ---------- */
 /* ---------- pie charts ---------- */
 const PIE_COLORS=['#2563eb','#f59e0b','#10b981','#ef4444','#8b5cf6','#06b6d4','#ec4899','#84cc16','#f97316','#64748b'];
@@ -420,21 +422,20 @@ function vCharts(){
   const rowsAll=()=>S.ins.filter(i=>['approved','rejected'].includes(i.status)&&(isMgr()||mine(i)));
   fill();const set=k=>e=>{F[k]=e.target.value;fill()};
   const sel=(lab,k,opts,all)=>h('label',{},lab,h('select',{value:F[k],onChange:set(k)},all?h('option',{value:''},all):null,opts.map(([v,t])=>h('option',{value:v},t))));
-  return h('div',{class:'stack'},h('div',{class:'card filters'},
-    h('label',{},L('From','من'),h('input',{type:'date',onChange:set('from')})),h('label',{},L('To','إلى'),h('input',{type:'date',onChange:set('to')})),
-    msBtn(L('Customer','العميل'),()=>customerList().map(c=>[c,c]),F.cu,fill),
-    msBtn('PO',()=>msOptsOf(rowsAll(),'po'),F.po,fill),
-    msBtn(L('Model','الموديل'),()=>msOptsOf(S.ins.filter(i=>isMgr()||mine(i)),'model'),F.mo,fill),
-    msBtn(L('Month','الشهر'),()=>msOptsOf(rowsAll(),'mon'),F.mn,fill),
-    msBtn(L('Week','الأسبوع'),()=>msOptsOf(rowsAll(),'wk'),F.wk,fill),
-    msBtn(L('Day','اليوم'),()=>msOptsOf(rowsAll(),'day'),F.dy,fill),
-    msBtn(L('Day type','نوع اليوم'),OT_OPTS,F.ot,fill),
-    msBtn(L('Garment','القطعة'),()=>SINGLE.map(g=>[g,gName(g)]),F.g,fill),
-    msBtn(L('Inspection No.','عدد الفحص'),RND_OPTS,F.rd,fill),
-    msBtn(L('Inspection Type','نوع الفحص'),TYPE_OPTS,F.ty,fill),
-    msBtn(L('Severity','التصنيف'),()=>SEV.map(k=>[k,L(...sevL[k])]),F.sev,fill),
+  return h('div',{class:'stack'},(()=>{const fp=fpanel([
+  msBtn(L('Customer','العميل'),()=>customerList().map(c=>[c,c]),F.cu,fill),
+  msBtn('PO',()=>msOptsOf(rowsAll(),'po'),F.po,fill),
+  msBtn(L('Model','الموديل'),()=>msOptsOf(S.ins.filter(i=>isMgr()||mine(i)),'model'),F.mo,fill),
+  msBtn(L('Month','الشهر'),()=>msOptsOf(rowsAll(),'mon'),F.mn,fill),
+  msBtn(L('Week','الأسبوع'),()=>msOptsOf(rowsAll(),'wk'),F.wk,fill),
+  msBtn(L('Day','اليوم'),()=>msOptsOf(rowsAll(),'day'),F.dy,fill),
+  msBtn(L('Day type','نوع اليوم'),OT_OPTS,F.ot,fill),
+  msBtn(L('Garment','القطعة'),()=>SINGLE.map(g=>[g,gName(g)]),F.g,fill),
+  msBtn(L('Inspection No.','عدد الفحص'),RND_OPTS,F.rd,fill),
+  msBtn(L('Severity','التصنيف'),()=>SEV.map(k=>[k,L(...sevL[k])]),F.sev,fill)],F,[
     sel(L('Measure (customer / weekly / monthly)','القياس (عملاء / أسبوعي / شهري)'),'meas',MEAS()),
-    sel(L('Count defects by','عدّ العيوب حسب'),'basis',[['pieces',L('Affected pieces','القطع المتأثرة')],['occurrences',L('Occurrences','مرات الحدوث')]]),pdfActions(()=>chartsMakePdf(last,fdesc(),F),()=>pdfChartsFile(F))),out)}
+    sel(L('Count defects by','عدّ العيوب حسب'),'basis',[['pieces',L('Affected pieces','القطع المتأثرة')],['occurrences',L('Occurrences','مرات الحدوث')]])]);
+  return h('div',{class:'card fbar'},h('div',{class:'filters'},h('label',{},L('From','من'),h('input',{type:'date',onChange:set('from')})),h('label',{},L('To','إلى'),h('input',{type:'date',onChange:set('to')}))),ftypeChips(F.ty,fill),h('div',{class:'frow'},fp.tb),fp.sum,fp.panel,pdfActions(()=>chartsMakePdf(last,fdesc(),F),()=>pdfChartsFile(F)))})(),out)}
 /* ---------- monthly quality report ---------- */
 function monthlyData(month,filters={}){
   const rows=S.ins.filter(i=>(!isLineLike(i)||(Array.isArray(filters.ty)&&filters.ty.includes(archTypeKey(i))))&&['approved','rejected'].includes(i.status)&&String(i.date||'').slice(0,7)===month&&msInC(filters.customer,i.customer)&&msIn(filters.model,i.model)&&msIn(filters.inspector,i.inspectorName)&&msIn(filters.po,String(i.orderNo||'').trim())&&msIn(filters.ot,msOt(i))&&msIn(filters.ty,archTypeKey(i))&&msG(filters.g,i));
@@ -1488,7 +1489,7 @@ function vMonthly(){
     else preview.replaceChildren(trendEl(false))};
   const download=pdfActions(()=>MS.mode==='report'?makeMonthlyPdf(monthlyPage(m.value,F),m.value):makeElPdf(trendEl(true)),()=>MS.mode==='report'?pdfMonthlyFile(m.value,F):pdfJoin(['AQL Inspection',pdfCust(F.customer),(F.ty&&F.ty.length===1?pdfType(F.ty[0]):''),MS.mode==='dept'?'Department Trends':'Quality Trends',m.value])+'.pdf');
   m.addEventListener('change',()=>{MS.month=m.value;redraw()});
-  wrap.append(modes,tys,h('div',{class:'card filters'},h('label',{},L('Report month','شهر التقرير'),m),customer,po,model,gBtn,inspector,otBtn,download,printBtn),ctl,h('p',{class:'hint'},L('The report uses completed inspections only and reuses the exact factory logo and factory name configured for the inspection report. Filters are optional.','يعتمد التقرير على الفحوصات المكتملة فقط، ويستخدم نفس لوجو واسم المصنع المضبوطين في تقرير الفحص. الفلاتر اختيارية.')),preview);
+  wrap.append(modes,tys,(()=>{const fp=fpanel([customer,po,model,gBtn,inspector,otBtn],F);return h('div',{class:'card fbar'},h('div',{class:'frow'},h('label',{},L('Report month','شهر التقرير'),m),fp.tb),fp.sum,fp.panel,h('div',{class:'frow wrapx'},download,printBtn))})(),ctl,h('p',{class:'hint'},L('The report uses completed inspections only and reuses the exact factory logo and factory name configured for the inspection report. Filters are optional.','يعتمد التقرير على الفحوصات المكتملة فقط، ويستخدم نفس لوجو واسم المصنع المضبوطين في تقرير الفحص. الفلاتر اختيارية.')),preview);
   redraw();return wrap;
 }
 
@@ -2666,9 +2667,9 @@ function openScanner(existing,onDone){
     try{const img=await scCanvas(f);if(batch){const q=scDetect(img,{max:400})||scFull(img.width,img.height);addPage(img,q,'magic',quick(img,q));nextQueued()}else cropStage(img)}catch(e){alert(L('Could not read image.','تعذرت قراءة الصورة.'));nextQueued()}}
   async function camStage(){stopCam();busy=false;header(L('Scan operation file','تصوير ملف التشغيل'));
     const video=h('video',{playsinline:true,autoplay:true,style:'width:100%;height:100%;object-fit:cover;background:#000'});video.muted=true;
-    const ovl=h('canvas',{style:'position:absolute;inset:0;width:100%;height:100%;pointer-events:none'}),flash=h('div',{style:'position:absolute;inset:0;background:#fff;opacity:0;pointer-events:none;transition:opacity .2s'});
+    const flash=h('div',{style:'position:absolute;inset:0;background:#fff;opacity:0;pointer-events:none;transition:opacity .2s'});
     const hint=h('div',{style:'position:absolute;top:12px;left:50%;transform:translateX(-50%);background:rgba(0,0,0,.6);padding:7px 14px;border-radius:999px;font-size:14px;white-space:nowrap'},L('Point the camera at the paper','وجّه الكاميرا على الورقة'));
-    main.replaceChildren(video,ovl,flash,hint);
+    main.replaceChildren(video,flash,hint);
     const shot=h('button',{type:'button','aria-label':'capture',onClick:()=>capture(),style:'width:72px;height:72px;border-radius:50%;border:5px solid #0b0f14;background:#fff;box-shadow:0 0 0 3px #fff;cursor:pointer;flex:none'});
     const tg=(label,get,set)=>{const b=B('',()=>{set(!get());paint()}),paint=()=>{b.textContent=label+' '+(get()?'✓':'');b.style.background=get()?'#16a34a':'#1f2933';b.style.borderColor=get()?'#16a34a':'#334155'};paint();return b};
     const torchB=B('🔦',null,'display:none');
@@ -2685,30 +2686,23 @@ function openScanner(existing,onDone){
     const trk=stream.getVideoTracks()[0];try{const cp=trk.getCapabilities&&trk.getCapabilities()||{};
       if(cp.focusMode&&cp.focusMode.includes('continuous'))trk.applyConstraints({advanced:[{focusMode:'continuous'}]}).catch(()=>{});
       if(cp.torch){let on=false;torchB.style.display='';torchB.onclick=async()=>{on=!on;try{await trk.applyConstraints({advanced:[{torch:on}]})}catch(e){}torchB.style.background=on?'#ca8a04':'#1f2933'}}}catch(e){}
-    /* تثبيت الإطار الأخضر: تنعيم الحركة + تجاهل القفزات المفاجئة + يفضل ظاهر لحظة لو الكشف فلت فريم */
-    const st={max:240},md=(a,b)=>Math.max(...a.map((p,k)=>Math.hypot(p[0]-b[k][0],p[1]-b[k][1])));let shown=null,disp=null,alpha=0,miss=0,cand=0,stableMs=0,lastT=0,prevShown=null,needNew=false;
-    const tick=()=>{if(!stream)return;const t0=performance.now();
-      if(video.videoWidth&&!busy){const q=scDetect(video,st),dg=Math.hypot(video.videoWidth,video.videoHeight);
-        if(!q){if(++miss>6){shown=null;needNew=false}}
-        else{miss=0;if(!shown){shown=q;cand=0}else if(md(q,shown)>dg*.1){if(++cand>=3){shown=q;cand=0}}else{cand=0;shown=shown.map((p,k)=>[p[0]*.6+q[k][0]*.4,p[1]*.6+q[k][1]*.4])}}
+    /* بدون إطار أخضر: التصوير التلقائي بيستنى بس إن الموبايل يثبت (مقارنة خفيفة بين لقطتين صغيرتين) */
+    const sc=document.createElement('canvas');sc.width=32;sc.height=24;const sx=sc.getContext('2d',{willReadFrequently:true});let prev=null,stableMs=0,lastT=0,needNew=false,born=performance.now();
+    const tick=()=>{if(!stream)return;
+      if(video.videoWidth&&!busy){sx.drawImage(video,0,0,32,24);const d=sx.getImageData(0,0,32,24).data,cur=new Float32Array(768);for(let k=0;k<768;k++)cur[k]=d[k*4]*.299+d[k*4+1]*.587+d[k*4+2]*.114;
+        let df=0;if(prev){for(let k=0;k<768;k++)df+=Math.abs(cur[k]-prev[k]);df/=768}prev=cur;
         const now=performance.now(),dt=lastT?now-lastT:0;lastT=now;
-        if(shown&&prevShown&&md(shown,prevShown)<dg*.01)stableMs+=dt;else stableMs=0;prevShown=shown&&shown.map(p=>p.slice());
-        const pr=auto&&shown&&!needNew?Math.min(100,stableMs/9):0;shot.style.background=pr?`conic-gradient(#22c55e ${pr}%,#fff ${pr}%)`:'#fff';
-        hint.textContent=!shown?L('Point the camera at the paper','وجّه الكاميرا على الورقة'):needNew?L('Move to the next page','انقل للصفحة التالية'):auto?L('Hold still…','ثبّت الموبايل…'):L('Tap to capture','اضغط للتصوير');
-        if(auto&&shown&&!needNew&&stableMs>900)capture()}
-      loopT=setTimeout(tick,Math.max(40,100-(performance.now()-t0)))};
-    const render=()=>{raf=requestAnimationFrame(render);const cw=ovl.clientWidth,ch=ovl.clientHeight,dpr=window.devicePixelRatio||1;if(ovl.width!==Math.round(cw*dpr)||ovl.height!==Math.round(ch*dpr)){ovl.width=Math.round(cw*dpr);ovl.height=Math.round(ch*dpr)}
-      const x=ovl.getContext('2d');x.setTransform(dpr,0,0,dpr,0,0);x.clearRect(0,0,cw,ch);
-      if(shown){disp=disp?disp.map((p,k)=>[p[0]+(shown[k][0]-p[0])*.3,p[1]+(shown[k][1]-p[1])*.3]):shown.map(p=>p.slice());alpha=Math.min(1,alpha+.2)}else{alpha=Math.max(0,alpha-.1);if(!alpha)disp=null}
-      if(!disp||!video.videoWidth)return;const vw=video.videoWidth,vh=video.videoHeight,s=Math.max(cw/vw,ch/vh),ox=(cw-vw*s)/2,oy=(ch-vh*s)/2,pts=disp.map(([a,b])=>[ox+a*s,oy+b*s]);
-      x.beginPath();pts.forEach(([a,b],k)=>x[k?'lineTo':'moveTo'](a,b));x.closePath();x.fillStyle=`rgba(34,197,94,${.2*alpha})`;x.fill();x.lineJoin='round';x.lineWidth=3;x.strokeStyle=`rgba(34,197,94,${alpha})`;x.stroke();
-      x.fillStyle=`rgba(255,255,255,${alpha})`;pts.forEach(([a,b])=>{x.beginPath();x.arc(a,b,6,0,Math.PI*2);x.fill()})};
-    tick();render();
+        if(df>9)needNew=false;
+        if(prev&&df<2.5&&now-born>1500)stableMs+=dt;else stableMs=0;
+        const pr=auto&&!needNew?Math.min(100,stableMs/11):0;shot.style.background=pr?`conic-gradient(#22c55e ${pr}%,#fff ${pr}%)`:'#fff';
+        hint.textContent=needNew?L('Move to the next page','انقل للصفحة التالية'):auto?(pr?L('Hold still…','ثبّت الموبايل…'):L('Point at the paper','وجّه الكاميرا على الورقة')):L('Tap to capture','اضغط للتصوير');
+        if(auto&&!needNew&&stableMs>1100)capture()}
+      loopT=setTimeout(tick,120)};
+    tick();
     async function capture(){if(busy||!video.videoWidth)return;busy=true;try{navigator.vibrate&&navigator.vibrate(30)}catch(e){}flash.style.opacity=.75;setTimeout(()=>{flash.style.opacity=0},110);
       const vw=video.videoWidth,vh=video.videoHeight,r=Math.min(1,2400/Math.max(vw,vh)),c=document.createElement('canvas');c.width=Math.round(vw*r);c.height=Math.round(vh*r);c.getContext('2d').drawImage(video,0,0,c.width,c.height);
-      const q=shown?shown.map(p=>[p[0]*r,p[1]*r]):null;
-      if(batch){await new Promise(res=>setTimeout(res,20));const qq=q||scFull(c.width,c.height,0);addPage(c,qq,'magic',quick(c,qq));needNew=!!shown;stableMs=0;header(L('Scan operation file','تصوير ملف التشغيل'));paintBot();busy=false;return}
-      stopCam();queue=[];cropStage(c,q)}}
+      if(batch){await new Promise(res=>setTimeout(res,20));const qq=scDetect(c,{max:400})||scFull(c.width,c.height);addPage(c,qq,'magic',quick(c,qq));needNew=true;stableMs=0;header(L('Scan operation file','تصوير ملف التشغيل'));paintBot();busy=false;return}
+      stopCam();queue=[];cropStage(c)}}
   function cropStage(img,q0,idx){header(L('Adjust the corners','ضبط حواف الورقة'));stopCam();let q=(q0||scDetect(img,{max:400})||scFull(img.width,img.height)).map(p=>p.slice());
     const avW=Math.max(100,main.clientWidth-40),avH=Math.max(100,main.clientHeight-40),s=Math.min(avW/img.width,avH/img.height),dw=Math.round(img.width*s),dh=Math.round(img.height*s);
     const cv=h('canvas',{width:dw,height:dh,style:`width:${dw}px;height:${dh}px;display:block`});cv.getContext('2d').drawImage(img,0,0,dw,dh);
@@ -3029,6 +3023,12 @@ function msOptsOf(rows,kind){const m=new Map(),ymd=d=>d.getFullYear()+'-'+String
   else if(kind==='day'){k=msDay(i);if(k){const dd=msDt(i);t=dd.toLocaleDateString(S.lang==='ar'?'ar-EG':'en-US',{weekday:'long'})+' · '+fmtDate(k)+(msOt(i)==='ot'?' ⏱':'')}}
   if(k&&!m.has(k))m.set(k,t)});
  const a=[...m.entries()];if(kind==='po'||kind==='model')a.sort((x,y)=>x[0].localeCompare(y[0],undefined,{numeric:true}));else a.sort((x,y)=>y[0].localeCompare(x[0]));return a}
+/* ---------- shared filter UI: one "Filters" button + inspection-type chips + active-filter summary ---------- */
+function fpanel(btns,st,extra){const list=btns.filter(Boolean),panel=h('div',{class:'fpanel'},...list,...(extra||[]).filter(Boolean)),tb=h('button',{type:'button',class:'btn fbtn'}),sum=h('div',{class:'fsum'});
+  const upd=()=>{const on=list.filter(b=>b.classList.contains('on'));tb.replaceChildren(h('span',{'aria-hidden':'true'},'☰'),' '+L('Filters','الفلاتر'),on.length?h('span',{class:'fcnt'},String(on.length)):'');tb.classList.toggle('on',!!st.fo);panel.style.display=st.fo?'':'none';
+    sum.replaceChildren(...on.map(b=>h('button',{type:'button',class:'fx',onClick:()=>{st.fo=true;upd()}},b.textContent)));sum.style.display=on.length?'':'none'};
+  tb.onclick=()=>{st.fo=!st.fo;upd()};const mo=new MutationObserver(upd);list.forEach(b=>mo.observe(b,{attributes:true,attributeFilter:['class'],childList:true,characterData:true,subtree:true}));upd();return{tb,panel,sum}}
+function ftypeChips(arr,onChange){const box=h('div',{class:'ftype'}),draw=()=>box.replaceChildren(...[[null,L('All','الكل')]].concat(TYPE_OPTS()).map(([k,t])=>{const on=k===null?!arr.length:arr.includes(k);return h('button',{type:'button',class:'fchip'+(on?' on':''),onClick:()=>{if(k===null)arr.splice(0,arr.length);else{const i=arr.indexOf(k);if(i<0)arr.push(k);else arr.splice(i,1)}draw();onChange()}},t)}));draw();return box}
 function msBtn(label,getOpts,arr,onChange){const b=h('button',{type:'button',class:'btn msb'},'');
  const upd=()=>{const n=arr.length,o=n===1?getOpts():[];b.textContent=label+': '+(n===0?L('All','الكل'):n===1?((o.find(x=>x[0]===arr[0])||[])[1]||arr[0]):n+' '+L('selected','محدد'));b.classList.toggle('on',n>0)};
  b.onclick=()=>msOpen(label,getOpts,arr,()=>{upd();onChange()});upd();return b}
@@ -3565,19 +3565,19 @@ function reportPages(i,ed,opt){
     const half=Math.ceil(checks.length/2);
     const types=SAMPLE_TYPES.map(([k,t])=>h('span',{style:`border:1px solid ${i.sampleType===k?'#2f6b2a':'#b9c7ae'};background:${i.sampleType===k?'#2f6b2a':'#fff'};color:${i.sampleType===k?'#fff':'#111'};font-weight:${i.sampleType===k?700:400};border-radius:999px;padding:4px 10px`},t));
     const decs=[['approved','APPROVED','#2f6b2a'],['approved_c','APPROVED W/ COMMENTS','#8a6d00'],['rejected','REJECTED','#a62f2f'],['resubmit','RESUBMIT','#164e79']];
-    const body=h('div',{style:(ed?'':'min-height:1123px;')+'width:100%;box-sizing:border-box;padding:20px 26px;display:flex;flex-direction:column;gap:10px;font-family:Arial,sans-serif;color:#111;background:#fff'},
+    const body=h('div',{style:(ed?'':'min-height:1123px;')+'width:100%;box-sizing:border-box;padding:'+(ed?'10px':'20px 26px')+';display:flex;flex-direction:column;gap:10px;font-family:Arial,sans-serif;color:#111;background:#fff'},
       h('div',{style:`display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;border-radius:6px;background:${G};padding:9px 14px`},logo,
         h('div',{style:'text-align:end'},h('div',{style:`font-size:20px;font-weight:800;color:${INK}`},'SAMPLE INSPECTION REPORT'),h('div',{style:'font-size:11px;font-weight:600;color:#31432e;font-style:italic'},'Development & Pre-production Sample Review'),h('div',{style:'font-size:10px;color:#31432e;margin-top:2px'},i.id))),
       h('div',{'data-live':'stype',style:'display:flex;align-items:center;gap:6px;flex-wrap:wrap;font-size:11px'},h('b',{style:`color:${INK}`},'Sample type:'),...types,h('span',{style:'margin-inline-start:auto;color:#4f5e49'},'Submission # ',h('b',{style:`color:${INK}`},String(i.submission||1)))),
-      h('div',{'data-live':'sinf'},sec('Info',h('div',{style:'display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:7px'},
+      h('div',{'data-live':'sinf'},sec('Info',h('div',{class:'lsx-g4',style:'display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:7px'},
         tile('Date',fmtDate(i.date)),tile('Customer',i.customer,2),tile('PO Customer',i.poCustomer),tile('Order No. / BO',i.orderNo),tile('Item',gName(i.garmentType).toUpperCase()),tile('Style',i.style),tile('Model',i.model),
         tile('Color',i.colorName),tile('Size(s)',i.sizes),tile('Samples Checked',i.sampleSize),tile('Inspector',i.inspectorName)))),
-      h('div',{'data-live':'sck'},sec('Evaluation Checklist',h('div',{style:'display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px'},ckT(checks.slice(0,half)),checks.length>1?ckT(checks.slice(half)):h('div',{})))),
-      h('div',{'data-live':'sdef'},sec('Details of Defects Found',h('table',{style:'width:100%;border-collapse:collapse'},h('thead',{},h('tr',{style:'background:#c6e2b1'},['#','Defect Name','Location on garment','Major / Minor','QTY'].map((t,k)=>h('th',{style:TD+(k===1?';text-align:start':'')},t)))),
-        h('tbody',{},defRows.length?defRows.map((r,k)=>h('tr',{},h('td',{style:TD},k+1),h('td',{style:TD+';text-align:start'},r.name),h('td',{style:TD},r.loc),h('td',{style:TD+`;font-weight:700;color:${r.sev==='major'?'#a62f2f':'#6b5400'}`},r.sev?r.sev[0].toUpperCase()+r.sev.slice(1):'—'),h('td',{style:TD},r.q))):h('tr',{},h('td',{style:TD,colspan:5},'—')))),
+      h('div',{'data-live':'sck'},sec('Evaluation Checklist',h('div',{class:'lsx-g2',style:'display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px'},ckT(checks.slice(0,half)),checks.length>1?ckT(checks.slice(half)):h('div',{})))),
+      h('div',{'data-live':'sdef'},sec('Details of Defects Found',h('div',{style:'overflow-x:auto'},h('table',{style:'width:100%;border-collapse:collapse'},h('thead',{},h('tr',{style:'background:#c6e2b1'},['#','Defect Name','Location on garment','Major / Minor','QTY'].map((t,k)=>h('th',{style:TD+(k===1?';text-align:start':'')},t)))),
+        h('tbody',{},defRows.length?defRows.map((r,k)=>h('tr',{},h('td',{style:TD},k+1),h('td',{style:TD+';text-align:start'},r.name),h('td',{style:TD},r.loc),h('td',{style:TD+`;font-weight:700;color:${r.sev==='major'?'#a62f2f':'#6b5400'}`},r.sev?r.sev[0].toUpperCase()+r.sev.slice(1):'—'),h('td',{style:TD},r.q))):h('tr',{},h('td',{style:TD,colspan:5},'—'))))),
         h('div',{style:'text-align:end;font-weight:800;font-size:11px;padding:6px 2px 0'},`Defect Total: ${tot}  ·  Major: ${maj}  ·  Minor: ${mnr}`))),
-      h('div',{'data-live':'smet',style:'display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px'},[['Samples Checked',i.sampleSize||0,'#164e79'],['Defects Found',tot,'#c83b3b'],['Out-of-Tolerance Points',i.outTol||0,'#a65a12'],['Checklist Passed',`${passed} / ${checks.length}`,'#2f6b2a']].map(([t,v,c])=>h('div',{style:`background:${c};color:#fff;border-radius:6px;padding:8px 6px;text-align:center`},h('div',{style:'font-size:10px;font-weight:700'},t),h('b',{style:'font-size:18px'},String(v))))),
-      h('div',{'data-live':'sdec'},sec('Final Decision',h('div',{style:'display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;font-size:11px;font-weight:700'},decs.map(([k,t,c])=>h('div',{style:`border:2px solid ${c};color:${i.decision===k?'#fff':c};background:${i.decision===k?c:'#fff'};border-radius:6px;padding:8px;display:flex;align-items:center;gap:7px`},h('span',{style:`width:12px;height:12px;border:1.5px solid ${i.decision===k?'#fff':c};border-radius:2px;flex:none;text-align:center;font-size:10px;line-height:12px`},i.decision===k?'✓':''),t))))),
+      h('div',{'data-live':'smet',class:'lsx-g4',style:'display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px'},[['Samples Checked',i.sampleSize||0,'#164e79'],['Defects Found',tot,'#c83b3b'],['Out-of-Tolerance Points',i.outTol||0,'#a65a12'],['Checklist Passed',`${passed} / ${checks.length}`,'#2f6b2a']].map(([t,v,c])=>h('div',{style:`background:${c};color:#fff;border-radius:6px;padding:8px 6px;text-align:center`},h('div',{style:'font-size:10px;font-weight:700'},t),h('b',{style:'font-size:18px'},String(v))))),
+      h('div',{'data-live':'sdec'},sec('Final Decision',h('div',{class:'lsx-g4',style:'display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;font-size:11px;font-weight:700'},decs.map(([k,t,c])=>h('div',{style:`border:2px solid ${c};color:${i.decision===k?'#fff':c};background:${i.decision===k?c:'#fff'};border-radius:6px;padding:8px;display:flex;align-items:center;gap:7px`},h('span',{style:`width:12px;height:12px;border:1.5px solid ${i.decision===k?'#fff':c};border-radius:2px;flex:none;text-align:center;font-size:10px;line-height:12px`},i.decision===k?'✓':''),t))))),
       sec('Inspector Comment',h('div',{style:'background:#f5f7f3;padding:9px;font-size:11px;min-height:70px;white-space:pre-wrap'},ed?ed.cm(0,i.comment||'',String(i.comment||'').split('\n')):(i.comment||'—'))),
       h('div',{style:'display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-top:auto;font-size:11px'},[['Inspector',i.inspectorName],['QA Manager',''],['Merchandiser / Client','']].map(([t,n])=>h('div',{style:'border-top:1.5px solid #4f5e49;padding-top:5px;min-height:34px'},h('b',{},t),h('div',{style:'color:#4f5e49'},n||'Name / signature / date')))));
     let sampleEdit=null;
@@ -3600,7 +3600,7 @@ function reportPages(i,ed,opt){
         ed.sampleDefEntry(),
         h('div',{style:'margin-top:12px'},h('div',{style:'font-weight:700;margin-bottom:5px'},L('Final decision','القرار النهائي')),h('div',{class:'row wrap',style:'gap:6px'},decs.map(([k,t,c])=>chip(Dd.decision===k,t,()=>ed.set('decision',Dd.decision===k?'':k,true),c)))),
         h('div',{style:'font-weight:800;font-size:13px;margin:16px 0 0;color:#31432e;border-top:1px dashed #cfdcc5;padding-top:10px'},'👁 '+L('Report preview (updates as you type)','معاينة التقرير (تتحدث أثناء الكتابة)')))}
-    p1=ed?h('div',{class:'sheet',style:'background:#fff;color:#111;padding:12px;box-sizing:border-box'},sampleEdit,body,h('div',{class:'phead'},T_DEF),ed.defPhotos(),h('div',{class:'phead'},T_ITEM),ed.itemPhotos(),ed.meas())
+    p1=ed?h('div',{class:'sheet lsx',style:'background:#fff;color:#111;padding:10px;box-sizing:border-box'},sampleEdit,body,h('div',{class:'phead'},T_DEF),ed.defPhotos(),h('div',{class:'phead'},T_ITEM),ed.itemPhotos(),ed.meas())
       :h('div',{class:'rpage','data-fit':'1',style:'height:1123px;overflow:hidden;padding:0;box-sizing:border-box;background:#fff'},body);
   }else
  if(i.inspectionKind==='line'){
@@ -3610,20 +3610,20 @@ function reportPages(i,ed,opt){
     const deptRows=[...deptMap.entries()].filter(x=>x[1]>0).sort((a,b)=>b[1]-a[1]);const deptTotal=deptRows.reduce((a,x)=>a+x[1],0);
     const palette=LINE_PIE_COLORS,G='#b7d89e',G2='#eef5e8',INK='#172b1a';
     const section=(t,...kids)=>h('section',{style:'margin-top:12px'},h('div',{style:`background:${G};color:#142516;font-weight:800;padding:6px 10px;border-radius:4px 4px 0 0;font-size:12.5px`},t),h('div',{style:'border:1px solid #cfdcc5;border-top:0;border-radius:0 0 4px 4px;padding:8px'},...kids));
-    const gridTable=(headers,rows)=>h('table',{style:'width:100%;border-collapse:collapse;font-size:10.5px'},h('thead',{},h('tr',{},headers.map(x=>h('th',{style:'background:#c6e2b1;border:1px solid #9ca3af;padding:5px;text-align:center'},x)))),h('tbody',{},rows.map((r,k)=>h('tr',{style:k%2?'background:#f8faf6':''},r.map(x=>h('td',{style:'border:1px solid #c3c9bf;padding:4px 6px;text-align:center'},x))))));
+    const gridTable=(headers,rows)=>h('div',{style:'overflow-x:auto'},h('table',{style:'width:100%;border-collapse:collapse;font-size:10.5px'},h('thead',{},h('tr',{},headers.map(x=>h('th',{style:'background:#c6e2b1;border:1px solid #9ca3af;padding:5px;text-align:center'},x)))),h('tbody',{},rows.map((r,k)=>h('tr',{style:k%2?'background:#f8faf6':''},r.map(x=>h('td',{style:'border:1px solid #c3c9bf;padding:4px 6px;text-align:center'},x)))))));
     const tile=(t,v,span)=>{const empty=v==null||v===''||v==='—';return h('div',{style:`grid-column:span ${span||1};border:1px solid #d6dccf;border-top:3px solid #8fbf6e;border-radius:5px;padding:6px 9px;background:#fbfdf9;min-height:44px;box-sizing:border-box;min-width:0`},
       h('div',{style:'font-size:8.5px;font-weight:700;color:#5b6b55;text-transform:uppercase;letter-spacing:.3px;margin-bottom:3px'},t),
       h('div',{style:`font-size:12px;font-weight:700;color:${empty?'#a3ab9e':INK};word-break:break-word;line-height:1.25`},empty?'—':String(v)))};
-    const info=h('div',{style:'display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:7px'},
+    const info=h('div',{class:'lsx-g4',style:'display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:7px'},
       tile(L('Date','التاريخ'),fmtDate(i.date)),tile(L('Customer','العميل'),i.customer,2),tile(L('PO Customer','PO العميل'),i.poCustomer),
       tile(L('Order No. / BO','رقم الأوردر / BO'),i.orderNo),tile(L('Sales Order','أمر البيع'),i.salesOrder),tile(L('Item','الصنف'),gName(i.garmentType).toUpperCase()),tile(L('Style','الستايل'),i.style),
       tile(L('Model','الموديل'),i.model),tile(L('Sample Size','حجم العينة'),i.sampleSize),tile(L('Inspector','المفتش'),i.inspectorName,2));
     const base=actual||totalPieces,rate=base?(defectTotal/base*100).toFixed(1)+'%':'—';
-    const metrics=h('div',{'data-live':'lmet',style:'display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-top:12px'},[
+    const metrics=h('div',{'data-live':'lmet',class:'lsx-g4',style:'display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-top:12px'},[
       [L('Total Pieces','إجمالي القطع'),totalPieces,'#164e79'],[L('Actual Quantity','الكمية الفعلية'),actual,'#398b49'],[L('Defects Found','العيوب المكتشفة'),defectTotal,'#c83b3b'],[L('Line Defect Rate','نسبة عيوب الخط'),rate,'#d9822b']
     ].map(([t,v,c])=>h('div',{style:`background:${c};color:#fff;border-radius:6px;padding:9px 6px;text-align:center`},h('div',{style:'font-size:9.5px;font-weight:700'},t),h('b',{style:'font-size:18px;display:block;margin-top:3px'},String(v)))));
     const legend=deptRows.length?deptRows.map(([n,v],k)=>h('div',{style:'display:grid;grid-template-columns:12px minmax(0,1fr) 34px 42px;gap:7px;align-items:center;padding:4px 0;font-size:10.5px;border-bottom:1px dashed #dfe6d8'},h('span',{style:`width:12px;height:12px;border-radius:3px;background:${palette[k%palette.length]}`}),h('span',{},n),h('b',{style:'text-align:center'},String(v)),h('span',{style:'text-align:end'},(v/deptTotal*100).toFixed(0)+'%'))):h('div',{style:'font-size:10.5px;color:#666;padding:6px 0'},L('No defects recorded yet.','لا توجد عيوب مسجلة بعد.'));
-    const depViz=h('div',{style:'display:grid;grid-template-columns:minmax(0,1fr) 170px;gap:14px;align-items:center'},
+    const depViz=h('div',{class:'lsx-dep',style:'display:grid;grid-template-columns:minmax(0,1fr) 170px;gap:14px;align-items:center'},
       h('div',{},legend,h('div',{style:'font-weight:800;padding-top:6px;font-size:10.5px'},L('Total defects','إجمالي العيوب')+': '+defectTotal)),
       linePie(deptRows.map(([n,v],k)=>({v,c:palette[k%palette.length]})),deptTotal,160));
     const comment=ed?ed.cm(0,i.comment||'',String(i.comment||'').split('\n')):(i.comment||'—');
@@ -3635,7 +3635,7 @@ function reportPages(i,ed,opt){
         fl(L('Style','الستايل'),ed.inp('style',{},true)),fl(L('Sales Order','أمر البيع'),ed.inp('salesOrder',{},true)),fl(L('Quantity','الكمية'),ed.inp('orderQty',{type:'number',min:0},true)),fl(L('Actual Quantity','الكمية الفعلية'),ed.inp('actualQty',{type:'number',min:0},true)),fl(L('Date','التاريخ'),ed.inp('date',{type:'datetime-local'},true))),
       h('div',{style:'margin-top:10px'},ed.basics()),ed.lineDefEntry(),
       h('div',{style:'font-weight:800;font-size:13px;margin:16px 0 0;color:#31432e;border-top:1px dashed #cfdcc5;padding-top:10px'},'👁 '+L('Report preview (updates as you type)','معاينة التقرير (تتحدث أثناء الكتابة)'))):null;
-    p1=h('div',{class:ed?'sheet':'rpage',style:'background:#fff;color:#111;padding:18px 22px;box-sizing:border-box;font-family:Arial,sans-serif'},
+    p1=h('div',{class:ed?'sheet lsx':'rpage',style:`background:#fff;color:#111;padding:${ed?'10px':'18px 22px'};box-sizing:border-box;font-family:Arial,sans-serif`},
       lineEdit,
       h('div',{style:`display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;border-radius:6px;background:${G};padding:10px 14px`},logo,
         h('div',{style:'text-align:end'},h('div',{style:`font-size:20px;font-weight:800;color:${INK}`},'LINE INSPECTION REPORT'),h('div',{style:'font-size:11px;font-weight:600;color:#31432e;font-style:italic'},'Inline Quality Check'),h('div',{style:'font-size:10px;color:#31432e;margin-top:2px'},i.id))),
