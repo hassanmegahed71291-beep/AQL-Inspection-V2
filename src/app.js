@@ -342,13 +342,18 @@ function vList(rep){const F=keepView('list'+(rep?'R':'A'),{q:'',st:[],g:[],cu:[]
 /* ---------- analytics ---------- */
 /* ---------- pie charts ---------- */
 const PIE_COLORS=['#2563eb','#f59e0b','#10b981','#ef4444','#8b5cf6','#06b6d4','#ec4899','#84cc16','#f97316','#64748b'];
+/* عناوين أعمدة قايمة الرسم الدائري: الاسم — العدد — النسبة (متباعدين عشان القراءة تبقى واضحة) */
+const pieHeads=title=>{const t=String(title||'');
+  const nm=/classif|تصنيف/i.test(t)?L('Classification','التصنيف'):/defect|عيب|عيوب/i.test(t)?L('Defect name','اسم العيب'):/customer|عميل|عملاء/i.test(t)?L('Customer','العميل'):/week|أسبوع|اسبوع/i.test(t)?L('Week','الأسبوع'):/month|شهر/i.test(t)?L('Month','الشهر'):/overtime|regular|إضافي|عادي/i.test(t)?L('Type','النوع'):/accepted|rejected|مقبول|مرفوض/i.test(t)?L('Result','النتيجة'):/garment|قطعة|صنف/i.test(t)?L('Garment','القطعة'):/inspector|مفتش/i.test(t)?L('Inspector','المفتش'):/model|موديل/i.test(t)?L('Model','الموديل'):/depart|قسم|أقسام/i.test(t)?L('Department','القسم'):L('Name','الاسم');
+  return[nm,/defect|عيب|عيوب/i.test(t)&&!/classif|تصنيف/i.test(t)?L('Total defects','إجمالي العيوب'):L('Count','العدد'),L('Percentage','النسبة')]};
+const piePct=(v,t)=>{const p=v/t*100;return(p>=10||Number.isInteger(p)?Math.round(p):Math.round(p*10)/10)+'%'};
 function pieCard(title,items,note){
   const data=items.filter(x=>x.value>0),tot=data.reduce((a,x)=>a+x.value,0);
   if(!tot)return h('div',{class:'card pie-card'},h('h3',{},title),h('p',{class:'hint'},L('No data for the selected filters.','لا توجد بيانات للفلاتر المحددة.')));
   let acc=0;const stops=data.map((x,k)=>{x.c=x.color||PIE_COLORS[k%PIE_COLORS.length];const a=acc/tot*100;acc+=x.value;return `${x.c} ${a}% ${acc/tot*100}%`});
   return h('div',{class:'card pie-card'},h('h3',{},title),note?h('p',{class:'hint'},note):null,
     h('div',{class:'pie-wrap'},h('div',{class:'pie',style:`background:conic-gradient(${stops.join(',')})`},h('span',{class:'pie-total'},String(tot))),
-      h('ul',{class:'pie-leg'},data.map(x=>h('li',{},h('i',{style:'background:'+x.c}),h('span',{},x.label),h('b',{},x.value+' · '+Math.round(x.value/tot*100)+'%'))))))}
+      h('ul',{class:'pie-leg pie-leg-t'},(()=>{const hd=pieHeads(title);return h('li',{class:'pl-head'},h('i',{}),h('span',{},hd[0]),h('b',{},hd[1]),h('em',{},hd[2]))})(),...data.filter(x=>!x.hidden).map(x=>h('li',{},h('i',{style:'background:'+x.c}),h('span',{},x.label),h('b',{},String(x.value)),h('em',{},piePct(x.value,tot)))))))}
 /* ---------- pie charts → A4 PDF with the factory logo and name (added 18 Nov 2026) ---------- */
 function chartsPieSvg(items,size){const data=items.filter(x=>x.value>0),tot=data.reduce((a,x)=>a+x.value,0),R=size/2,ns='http://www.w3.org/2000/svg',svg=document.createElementNS(ns,'svg');
   svg.setAttribute('width',size);svg.setAttribute('height',size);svg.setAttribute('viewBox',`0 0 ${size} ${size}`);svg.style.flex='0 0 auto';
@@ -359,7 +364,7 @@ function chartsPieSvg(items,size){const data=items.filter(x=>x.value>0),tot=data
 function chartsCard(s){const data=s.i.filter(x=>x.value>0),tot=data.reduce((a,x)=>a+x.value,0);
   return h('div',{style:'border:1px solid #d7dee7;border-radius:6px;padding:8px 9px;min-height:200px'},h('div',{style:'font-weight:700;font-size:11px;color:#1f4e79'},s.t),s.n?h('div',{style:'font-size:8px;color:#64748b;margin-top:1px'},s.n):null,
     tot?h('div',{style:'display:flex;gap:9px;align-items:center;margin-top:8px'},chartsPieSvg(s.i,108),
-      h('div',{style:'flex:1;min-width:0;display:grid;gap:3px'},data.map((x,k)=>h('div',{style:'display:flex;align-items:center;gap:5px;font-size:8.5px;line-height:1.25'},h('i',{style:`width:9px;height:9px;border-radius:2px;flex:0 0 auto;background:${x.color||PIE_COLORS[k%PIE_COLORS.length]}`}),h('span',{style:'flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap'},x.label),h('b',{style:'white-space:nowrap'},`${x.value} · ${Math.round(x.value/tot*100)}%`)))))
+      h('div',{style:'flex:1;min-width:0;display:grid;gap:3px'},(()=>{const hd=pieHeads(s.t),G='display:grid;grid-template-columns:9px minmax(0,1fr) 50px 38px;gap:6px;align-items:center;font-size:8.5px;line-height:1.25';return[h('div',{style:G+';font-size:7.5px;font-weight:700;color:#64748b;border-bottom:1px solid #d7dee7;padding-bottom:2px'},h('i',{}),h('span',{},hd[0]),h('span',{style:'text-align:center'},hd[1]),h('span',{style:'text-align:end'},hd[2])),...data.map((x,k)=>x.hidden?null:h('div',{style:G},h('i',{style:`width:9px;height:9px;border-radius:2px;background:${x.color||PIE_COLORS[k%PIE_COLORS.length]}`}),h('span',{style:'overflow:hidden;text-overflow:ellipsis;white-space:nowrap'},x.label),h('b',{style:'text-align:center'},String(x.value)),h('span',{style:'text-align:end;font-weight:700'},piePct(x.value,tot))))].filter(Boolean)})()))
     :h('p',{style:'font-size:9px;color:#64748b;margin:12px 0'},L('No data for the selected filters.','لا توجد بيانات للفلاتر المحددة.')))}
 async function chartsMakePdf(last,fdesc,F){
   if(!window.jspdf||!window.html2canvas)throw new Error('PDF library missing');
@@ -386,7 +391,7 @@ function vCharts(){
   const dOf=i=>String(i.date||'').slice(0,10);
   const dc=i=>(i.defs||[]).filter(d=>msIn(F.sev,d.severity)).reduce((a,d)=>a+num(d[F.basis]),0);
   const mv=i=>F.meas==='reports'?1:F.meas==='defects'?dc(i):F.meas==='accepted'?(i.status==='approved'?1:0):(i.status==='rejected'?1:0);
-  const top=(m,n)=>{const e=[...m.entries()].sort((a,b)=>b[1]-a[1]);const head=e.slice(0,n).map(([label,value])=>({label,value})),rest=e.slice(n).reduce((a,x)=>a+x[1],0);if(rest>0)head.push({label:L('Other','أخرى'),value:rest,color:'#94a3b8'});return head};
+  const top=(m,n,hide)=>{const e=[...m.entries()].sort((a,b)=>b[1]-a[1]);const head=e.slice(0,n).map(([label,value])=>({label,value})),rest=e.slice(n).reduce((a,x)=>a+x[1],0);if(rest>0)head.push({label:L('Other','أخرى'),value:rest,color:'#94a3b8',hidden:!!hide});return head};
   const timeSlices=(m,n)=>{const keys=[...m.keys()].sort(),keep=keys.slice(-n),old=keys.slice(0,-n).reduce((a,k)=>a+m.get(k),0);const r=keep.map(k=>({key:k,value:m.get(k)}));if(old>0)r.unshift({key:'',value:old,color:'#94a3b8',older:true});return r};
   const pad=n=>String(n).padStart(2,'0');
   let last={sets:[],metrics:[]};const pc=(t,i,n)=>{last.sets.push({t,i,n});return pieCard(t,i,n)};
@@ -411,7 +416,7 @@ function vCharts(){
       h('div',{class:'two'},
         pc(L('Accepted vs Rejected','القبول والرفض'),[{label:L('Accepted','مقبول'),value:acc,color:'#16a34a'},{label:L('Rejected','مرفوض'),value:rej,color:'#dc2626'}]),
         pc(L('Defects by classification','العيوب حسب التصنيف'),bySev,basisTxt),
-        pc(L('Top defects','أكثر العيوب تكراراً'),top(byDef,8),basisTxt),
+        pc(L('Top defects','أكثر العيوب تكراراً'),top(byDef,5,true),basisTxt),
         pc(L('By customer','حسب العميل')+' — '+ml,top(byCu,8),F.meas==='defects'?basisTxt:null),
         pc(L('Weekly','أسبوعياً')+' — '+ml,timeSlices(byWeek,8).map(x=>({label:x.older?L('Older','أقدم'):L('Week of ','أسبوع ')+fmtDate(x.key),value:x.value,color:x.color})),L('Latest 8 weeks (week starts Sunday)','آخر 8 أسابيع (بداية الأسبوع الأحد)')),
         pc(L('Regular vs Overtime','عادي مقابل أوفر تايم')+' — '+ml,[{label:L('Regular (Sun–Thu)','عادي (الأحد–الخميس)'),value:byOt.get('reg')||0,color:'#2563eb'},{label:L('Overtime (Fri & Sat)','أوفر تايم (الجمعة والسبت)'),value:byOt.get('ot')||0,color:'#f59e0b'}].filter(x=>x.value>0)),
@@ -450,7 +455,10 @@ function monthlyData(month,filters={}){
     departments:countBy(defs,d=>d.deptName||d.deptAr||L('Unspecified','غير محدد'),d=>d.occurrences).slice(0,6),
     inspectors:countBy(rows,i=>i.inspectorName||L('Unspecified','غير محدد'),()=>1).slice(0,6)};
 }
-function monthlyTable(title,items,empty){return h('section',{style:'margin-top:13px'},h('h3',{style:'font-size:12px;margin:0 0 5px;color:#1f4e79'},title),items.length?h('table',{style:'width:100%;border-collapse:collapse;font-size:10px'},h('thead',{},h('tr',{},h('th',{style:'text-align:left;background:#eaf1f8;padding:5px;border:1px solid #ccd6e0'},L('Name','الاسم')),h('th',{style:'text-align:right;background:#eaf1f8;padding:5px;border:1px solid #ccd6e0'},L('Count','العدد')))),h('tbody',{},items.map(x=>h('tr',{},h('td',{style:'padding:4px 5px;border:1px solid #d7dee7'},x.label),h('td',{style:'padding:4px 5px;border:1px solid #d7dee7;text-align:right;font-weight:700'},x.value))))):h('p',{style:'font-size:10px;color:#64748b;margin:4px 0'},empty||L('No data for this period.','لا توجد بيانات لهذه الفترة.')))}
+function monthlyTable(title,items,empty,total,countLabel){const TH='background:#eaf1f8;padding:5px;border:1px solid #ccd6e0',TD='padding:4px 5px;border:1px solid #d7dee7',pc=v=>{const p=v/total*100;return(p>=10||Number.isInteger(p)?Math.round(p):Math.round(p*10)/10)+'%'};
+  return h('section',{style:'margin-top:13px'},h('h3',{style:'font-size:12px;margin:0 0 5px;color:#1f4e79'},title),items.length?h('table',{style:'width:100%;border-collapse:collapse;font-size:10px'},
+    h('thead',{},h('tr',{},h('th',{style:TH+';text-align:left'},L('Name','الاسم')),h('th',{style:TH+';text-align:center;width:'+(total?'26%':'20%')},countLabel||L('Count','العدد')),total?h('th',{style:TH+';text-align:center;width:20%'},L('Percentage','النسبة')):null)),
+    h('tbody',{},items.map(x=>h('tr',{},h('td',{style:TD},x.label),h('td',{style:TD+';text-align:center;font-weight:700'},x.value),total?h('td',{style:TD+';text-align:center'},pc(x.value)):null)))):h('p',{style:'font-size:10px;color:#64748b;margin:4px 0'},empty||L('No data for this period.','لا توجد بيانات لهذه الفترة.')))}
 function monthlyPage(month,filters={}){
   const d=monthlyData(month,filters),[yy,mm]=month.split('-').map(Number),monthName=new Date(yy,mm-1,1).toLocaleDateString(S.lang==='ar'?'ar-EG':'en-US',{month:'long',year:'numeric'});
   const metric=(label,value)=>h('div',{style:'border:1px solid #d7dee7;border-radius:6px;padding:8px;min-height:48px'},h('div',{style:'font-size:9px;color:#64748b'},label),h('b',{style:'font-size:19px;color:#1f4e79'},String(value)));
@@ -462,7 +470,7 @@ function monthlyPage(month,filters={}){
   page.append(h('div',{style:'display:grid;grid-template-columns:repeat(4,1fr);gap:7px'},metric(L('Completed inspections','الفحوصات المكتملة'),d.rows.length),metric(L('Unique orders','الطلبيات الفريدة'),d.orders),metric(L('Accepted','مقبول'),d.accepted),metric(L('Rejected','مرفوض'),d.rejected),metric(L('Acceptance rate','نسبة القبول'),d.rate.toFixed(1)+'%'),metric(L('Defect occurrences','مرات حدوث العيوب'),d.occurrences),metric(L('Affected pieces','القطع المتأثرة'),d.pieces),metric(L('Rejection rate','نسبة الرفض'),d.rows.length?(d.rejected/d.rows.length*100).toFixed(1)+'%':'0%'),metric(L('Overtime inspections (Fri & Sat)','فحوصات أوفر تايم (الجمعة والسبت)'),d.overtime),metric(L('Overtime share','نسبة الأوفر تايم'),d.rows.length?(d.overtime/d.rows.length*100).toFixed(1)+'%':'0%')));
   page.append(h('div',{style:'font-size:9px;color:#64748b;margin-top:6px'},L('Based on completed (approved/rejected) inspection records dated within the selected month. Each saved inspection record is counted once; repeated rounds may appear as separate inspection records.','يعتمد التقرير على سجلات الفحص المكتملة (مقبول/مرفوض) بتاريخ داخل الشهر المحدد. يُحتسب كل سجل فحص محفوظ مرة واحدة؛ وقد تظهر جولات إعادة الفحص كسجلات منفصلة.')));
   const grid=h('div',{style:'display:grid;grid-template-columns:1fr 1fr;gap:14px'});
-  grid.append(h('div',{},monthlyTable(L('Top defects by occurrences','أكثر العيوب تكرارًا'),d.topDefects)),h('div',{},monthlyTable(L('Models by defect occurrences','الموديلات حسب مرات العيوب'),d.topModels)),h('div',{},monthlyTable(L('Departments by defect occurrences','الأقسام حسب مرات العيوب'),d.departments)),h('div',{},monthlyTable(L('Inspections by inspector','الفحوصات حسب المفتش'),d.inspectors)));
+  grid.append(h('div',{},monthlyTable(L('Top defects by occurrences','أكثر العيوب تكرارًا'),d.topDefects,null,d.occurrences,L('Total defects','إجمالي العيوب'))),h('div',{},monthlyTable(L('Models by defect occurrences','الموديلات حسب مرات العيوب'),d.topModels,null,d.occurrences,L('Total defects','إجمالي العيوب'))),h('div',{},monthlyTable(L('Departments by defect occurrences','الأقسام حسب مرات العيوب'),d.departments,null,d.occurrences,L('Total defects','إجمالي العيوب'))),h('div',{},monthlyTable(L('Inspections by inspector','الفحوصات حسب المفتش'),d.inspectors,null,d.inspectors.reduce((a,x)=>a+x.value,0),L('Inspections','الفحوصات'))));
   page.append(grid,h('div',{style:'position:absolute;bottom:22px;left:44px;right:44px;border-top:1px solid #cbd5e1;padding-top:6px;font-size:8px;color:#64748b;display:flex;justify-content:space-between'},h('span',{},L('Quality Department','قسم الجودة')),h('span',{},`${L('Generated','تاريخ الإصدار')}: ${new Date().toLocaleDateString()}`)));
   return page;
 }
@@ -2650,7 +2658,7 @@ async function opFilePdf(list,name){if(!window.jspdf)throw new Error('PDF librar
   cmpSaveBlob(pdf.output('blob'),name)}
 function openScanner(existing,onDone){
   const rtl=S.lang==='ar';let pages=(existing||[]).map(x=>({out:x.p,at:x.at||Date.now()})),stream=null,loopT=null,raf=0,queue=[],busy=false,changed=false;
-  let auto=LS.get('scan-auto')!=='0',batch=LS.get('scan-batch')==='1';
+  let auto=LS.get('scan-auto')!=='0';const batch=true;
   const ov=h('div',{dir:rtl?'rtl':'ltr',style:'position:fixed;inset:0;z-index:99999;background:#0b0f14;color:#fff;display:flex;flex-direction:column;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)'});
   const top=h('div',{style:'display:flex;align-items:center;gap:8px;padding:10px 12px;border-bottom:1px solid #1f2933'}),main=h('div',{style:'flex:1;min-height:0;position:relative;display:flex;align-items:center;justify-content:center;overflow:hidden'}),bot=h('div',{style:'display:flex;flex-direction:column;align-items:center;gap:10px;padding:10px 12px 14px'});
   ov.append(top,main,bot);document.body.append(ov);
@@ -2674,7 +2682,7 @@ function openScanner(existing,onDone){
     const tg=(label,get,set)=>{const b=B('',()=>{set(!get());paint()}),paint=()=>{b.textContent=label+' '+(get()?'✓':'');b.style.background=get()?'#16a34a':'#1f2933';b.style.borderColor=get()?'#16a34a':'#334155'};paint();return b};
     const torchB=B('🔦',null,'display:none');
     const paintBot=()=>{const last=pages[pages.length-1];
-      bot.replaceChildren(row(tg('⚡ '+L('Auto capture','التقاط تلقائي'),()=>auto,v=>{auto=v;LS.set('scan-auto',v?'1':'0')}),tg('📚 '+L('Batch','دفعة'),()=>batch,v=>{batch=v;LS.set('scan-batch',v?'1':'0')}),torchB),
+      bot.replaceChildren(row(tg('⚡ '+L('Auto capture','التقاط تلقائي'),()=>auto,v=>{auto=v;LS.set('scan-auto',v?'1':'0')}),torchB),
         row(B('🖼',()=>pickFiles(false),'width:52px;height:52px;padding:0;font-size:20px'),shot,
           last?h('button',{type:'button',onClick:()=>{stopCam();reviewStage()},style:'position:relative;width:52px;height:64px;padding:0;border:2px solid #fff;border-radius:6px;background:#fff;cursor:pointer;flex:none'},h('img',{src:last.out,style:'width:100%;height:100%;object-fit:cover;border-radius:4px'}),h('span',{style:'position:absolute;top:-8px;'+(rtl?'left':'right')+':-8px;background:#16a34a;color:#fff;border-radius:999px;font-size:11px;font-weight:700;padding:2px 6px'},pages.length)):h('span',{style:'width:52px;flex:none'})))};
     paintBot();
@@ -2709,11 +2717,11 @@ function openScanner(existing,onDone){
     const dpr=window.devicePixelRatio||1,ln=h('canvas',{width:Math.round(dw*dpr),height:Math.round(dh*dpr),style:`position:absolute;inset:0;width:${dw}px;height:${dh}px;pointer-events:none`});
     const wrap=h('div',{style:`position:relative;width:${dw}px;height:${dh}px;touch-action:none;user-select:none`},cv,ln);
     const loupe=h('canvas',{width:220,height:220,style:`position:absolute;top:8px;${rtl?'right':'left'}:8px;width:110px;height:110px;border-radius:50%;border:3px solid #fff;display:none;box-shadow:0 2px 12px #000;pointer-events:none;z-index:3;background:#000`});
-    const hs=[0,1,2,3].map(()=>h('div',{style:'position:absolute;width:34px;height:34px;margin:-17px 0 0 -17px;border-radius:50%;border:3px solid #22c55e;background:rgba(34,197,94,.3);touch-action:none;cursor:grab;z-index:2'}));
+    const hs=[0,1,2,3].map(()=>h('div',{style:'position:absolute;width:34px;height:34px;margin:-17px 0 0 -17px;border-radius:50%;border:3px solid #ffffff;background:rgba(255,255,255,.28);box-shadow:0 0 0 1px rgba(0,0,0,.45);touch-action:none;cursor:grab;z-index:2'}));
     wrap.append(...hs);main.replaceChildren(wrap,loupe);
-    const paint=()=>{const x=ln.getContext('2d'),ok=scConvex(q);x.setTransform(dpr,0,0,dpr,0,0);x.clearRect(0,0,dw,dh);x.fillStyle='rgba(0,0,0,.5)';x.fillRect(0,0,dw,dh);x.globalCompositeOperation='destination-out';x.beginPath();q.forEach(([a,b],k)=>x[k?'lineTo':'moveTo'](a*s,b*s));x.closePath();x.fill();x.globalCompositeOperation='source-over';x.lineWidth=2.5;x.strokeStyle=ok?'#22c55e':'#ef4444';x.stroke();
-      hs.forEach((e,k)=>{e.style.left=q[k][0]*s+'px';e.style.top=q[k][1]*s+'px';e.style.borderColor=ok?'#22c55e':'#ef4444'})};
-    const zoom=k=>{const x=loupe.getContext('2d'),R=40/s;x.fillStyle='#000';x.fillRect(0,0,220,220);x.drawImage(img,q[k][0]-R,q[k][1]-R,R*2,R*2,0,0,220,220);x.strokeStyle='#22c55e';x.lineWidth=2;x.beginPath();x.moveTo(110,80);x.lineTo(110,140);x.moveTo(80,110);x.lineTo(140,110);x.stroke()};
+    const paint=()=>{const x=ln.getContext('2d'),ok=scConvex(q);x.setTransform(dpr,0,0,dpr,0,0);x.clearRect(0,0,dw,dh);x.fillStyle='rgba(0,0,0,.5)';x.fillRect(0,0,dw,dh);x.globalCompositeOperation='destination-out';x.beginPath();q.forEach(([a,b],k)=>x[k?'lineTo':'moveTo'](a*s,b*s));x.closePath();x.fill();x.globalCompositeOperation='source-over';x.lineWidth=2.5;x.strokeStyle=ok?'#ffffff':'#ef4444';x.stroke();
+      hs.forEach((e,k)=>{e.style.left=q[k][0]*s+'px';e.style.top=q[k][1]*s+'px';e.style.borderColor=ok?'#ffffff':'#ef4444'})};
+    const zoom=k=>{const x=loupe.getContext('2d'),R=40/s;x.fillStyle='#000';x.fillRect(0,0,220,220);x.drawImage(img,q[k][0]-R,q[k][1]-R,R*2,R*2,0,0,220,220);x.strokeStyle='#ffffff';x.lineWidth=2;x.beginPath();x.moveTo(110,80);x.lineTo(110,140);x.moveTo(80,110);x.lineTo(140,110);x.stroke()};
     hs.forEach((e,k)=>{e.addEventListener('pointerdown',ev=>{ev.preventDefault();e.setPointerCapture(ev.pointerId);loupe.style.display='block';zoom(k)});
       e.addEventListener('pointermove',ev=>{if(!e.hasPointerCapture(ev.pointerId))return;const r=wrap.getBoundingClientRect();q[k]=[Math.max(0,Math.min(dw,ev.clientX-r.left))/s,Math.max(0,Math.min(dh,ev.clientY-r.top))/s];paint();zoom(k)});
       const up=()=>{loupe.style.display='none'};e.addEventListener('pointerup',up);e.addEventListener('pointercancel',up)});
@@ -3622,7 +3630,7 @@ function reportPages(i,ed,opt){
     const metrics=h('div',{'data-live':'lmet',class:'lsx-g4',style:'display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-top:12px'},[
       [L('Total Pieces','إجمالي القطع'),totalPieces,'#164e79'],[L('Actual Quantity','الكمية الفعلية'),actual,'#398b49'],[L('Defects Found','العيوب المكتشفة'),defectTotal,'#c83b3b'],[L('Line Defect Rate','نسبة عيوب الخط'),rate,'#d9822b']
     ].map(([t,v,c])=>h('div',{style:`background:${c};color:#fff;border-radius:6px;padding:9px 6px;text-align:center`},h('div',{style:'font-size:9.5px;font-weight:700'},t),h('b',{style:'font-size:18px;display:block;margin-top:3px'},String(v)))));
-    const legend=deptRows.length?deptRows.map(([n,v],k)=>h('div',{style:'display:grid;grid-template-columns:12px minmax(0,1fr) 34px 42px;gap:7px;align-items:center;padding:4px 0;font-size:10.5px;border-bottom:1px dashed #dfe6d8'},h('span',{style:`width:12px;height:12px;border-radius:3px;background:${palette[k%palette.length]}`}),h('span',{},n),h('b',{style:'text-align:center'},String(v)),h('span',{style:'text-align:end'},(v/deptTotal*100).toFixed(0)+'%'))):h('div',{style:'font-size:10.5px;color:#666;padding:6px 0'},L('No defects recorded yet.','لا توجد عيوب مسجلة بعد.'));
+    const legend=deptRows.length?h('div',{},...[h('div',{style:'display:grid;grid-template-columns:12px minmax(0,1fr) 56px 46px;gap:7px;align-items:center;padding:0 0 3px;font-size:9px;font-weight:700;color:#5b6b55;border-bottom:1px solid #cfdcc5'},h('span',{}),h('span',{},L('Department','القسم')),h('span',{style:'text-align:center'},L('Total defects','إجمالي العيوب')),h('span',{style:'text-align:end'},L('Percentage','النسبة'))),...deptRows.map(([n,v],k)=>h('div',{style:'display:grid;grid-template-columns:12px minmax(0,1fr) 56px 46px;gap:7px;align-items:center;padding:4px 0;font-size:10.5px;border-bottom:1px dashed #dfe6d8'},h('span',{style:`width:12px;height:12px;border-radius:3px;background:${palette[k%palette.length]}`}),h('span',{},n),h('b',{style:'text-align:center'},String(v)),h('span',{style:'text-align:end'},(v/deptTotal*100).toFixed(0)+'%')))]):h('div',{style:'font-size:10.5px;color:#666;padding:6px 0'},L('No defects recorded yet.','لا توجد عيوب مسجلة بعد.'));
     const depViz=h('div',{class:'lsx-dep',style:'display:grid;grid-template-columns:minmax(0,1fr) 170px;gap:14px;align-items:center'},
       h('div',{},legend,h('div',{style:'font-weight:800;padding-top:6px;font-size:10.5px'},L('Total defects','إجمالي العيوب')+': '+defectTotal)),
       linePie(deptRows.map(([n,v],k)=>({v,c:palette[k%palette.length]})),deptTotal,160));

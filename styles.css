@@ -875,3 +875,10 @@ html[data-theme="dark"] .fbtn.on{background:#16263d}
  .lsx .lsx-dep>img{justify-self:center}
  .lsx .rlogo{max-width:110px}
 }
+
+/* pie legends: name — count — percentage, spaced apart with a header row */
+.pie-leg-t li{display:grid;grid-template-columns:12px minmax(0,1fr) 92px 64px;gap:10px;align-items:center}
+.pie-leg-t li b{text-align:center}.pie-leg-t li em{font-style:normal;text-align:end;font-weight:700;color:var(--ink)}
+.pie-leg-t .pl-head{font-size:11px;font-weight:700;color:var(--mute);border-bottom:1px solid var(--line);padding-bottom:5px;margin-bottom:2px}
+.pie-leg-t .pl-head span{font-weight:700}.pie-leg-t .pl-head b,.pie-leg-t .pl-head em{font-weight:700;white-space:normal;line-height:1.15;color:var(--mute)}
+@media(max-width:640px){.pie-leg-t li{grid-template-columns:12px minmax(0,1fr) 62px 48px;gap:6px}.pie-leg-t .pl-head{font-size:10px}}
