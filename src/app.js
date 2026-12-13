@@ -3215,6 +3215,17 @@ function vSettings(){const s=S.settings;SINGLE.forEach(g=>{s[g]=s[g]||[]});
     logoRow,
     acc('review','✅',L('Review policy','سياسة المراجعة'),s.requireReview?L('Every inspection needs approval','كل فحص يحتاج اعتماد'):L('No manager review','بدون مراجعة المدير'),()=>[
       h('label',{class:'chk'},h('input',{type:'checkbox',checked:!!s.requireReview,onChange:e=>s.requireReview=e.target.checked}),L('Send every inspection to the manager for approval (AQL, line and sample)','إرسال كل فحص للمدير للاعتماد (AQL والخط والعينات)')),h('p',{class:'hint'},L('When off: AQL gives its automatic result, and line and sample reports are completed directly when the inspector submits them.','عند الإيقاف: فحص AQL ياخد نتيجته التلقائية، وتقارير الخط والعينات تتقفل مباشرة لما المفتش يرسلها.')),saveRow('review')]),
+    acc('sample','🧪',L('Sample evaluation checklist','قائمة تقييم العينات'),sampleTpl().filter(x=>x.core).length+' '+L('core','أساسية')+' · '+sampleTpl().filter(x=>!x.core).length+' '+L('optional','اختيارية'),()=>{
+      if(!Array.isArray(s.sampleChecklist))s.sampleChecklist=SAMPLE_TPL_DEFAULT.map(x=>Object.assign({},x));const list=s.sampleChecklist;
+      return[h('p',{class:'hint'},L('These points load automatically in every new sample report. Core points cannot be removed by the inspector; optional ones can.','النقط دي بتتحمّل تلقائياً في كل تقرير عينات جديد. الأساسية المفتش مايقدرش يمسحها، والاختيارية يقدر.')),
+        ...list.map((x,k)=>h('div',{class:'row',style:'gap:6px;align-items:center;flex-wrap:wrap;margin-bottom:6px'},
+          h('input',{value:x.name||'',placeholder:L('Check point','نقطة الفحص'),style:'flex:1;min-width:150px',onInput:e=>{x.name=e.target.value}}),
+          h('label',{class:'chk',style:'margin:0;white-space:nowrap'},h('input',{type:'checkbox',checked:!!x.core,onChange:e=>{x.core=e.target.checked}}),L('Core','أساسية')),
+          h('button',{type:'button',class:'btn s',disabled:k===0,'aria-label':'up',onClick:()=>{[list[k-1],list[k]]=[list[k],list[k-1]];render()}},'↑'),
+          h('button',{type:'button',class:'btn s',disabled:k===list.length-1,'aria-label':'down',onClick:()=>{[list[k+1],list[k]]=[list[k],list[k+1]];render()}},'↓'),
+          h('button',{type:'button',class:'btn s d','aria-label':'delete',onClick:()=>{list.splice(k,1);render()}},'×'))),
+        h('button',{type:'button',class:'btn s',onClick:()=>{list.push({id:'c'+Date.now(),name:'',core:false});render()}},'+ '+L('Add point','إضافة نقطة')),
+        saveRow('sample',()=>list.some(x=>!String(x.name||'').trim())?L('Every point needs a name.','كل نقطة لازم ليها اسم.'):'')]}),
     acc('stamp','🕒',L('Photo timestamp','طابع التاريخ والوقت'),s.photoStampEnabled!==false?stampFmt[s.photoStampFormat||'eu']:L('Off','متوقف'),()=>[
       h('label',{class:'chk'},h('input',{type:'checkbox',checked:s.photoStampEnabled!==false,onChange:e=>s.photoStampEnabled=e.target.checked}),L('Burn timestamp into the image permanently','حفظ الطابع داخل الصورة نفسها بشكل دائم')),
       h('label',{},L('Date and time format','صيغة التاريخ والوقت'),h('select',{value:s.photoStampFormat||'eu',onChange:e=>s.photoStampFormat=e.target.value},h('option',{value:'eu'},'DD/MM/YYYY  HH:MM'),h('option',{value:'us'},'MM/DD/YYYY  HH:MM'),h('option',{value:'iso'},'YYYY-MM-DD  HH:MM'))),
@@ -3505,6 +3516,8 @@ function measureMode(kind,onClose){
     h('div',{class:'hint',style:'color:#9fb3c6'},L('Order: piece 1 → every point, then piece 2 → every point, then the next size. Say: “نص ناقص”, “واحد زائد”, “صفر” · commands: التالي، رجوع، امسح، قطعة جديدة، مقاس جديد، مقاس 24، جدول جديد، وقف','الترتيب: القطعة 1 كل النقاط ثم القطعة 2 ثم المقاس التالي. قل: «نص ناقص»، «واحد زائد»، «صفر» · أوامر: التالي، رجوع، امسح، قطعة جديدة، مقاس جديد، مقاس 24، جدول جديد، وقف')));
   document.body.append(ov);draw()}
 
+const SAMPLE_TPL_DEFAULT=[{id:'trims',name:'Trims & accessories',core:true},{id:'work',name:'Workmanship',core:true},{id:'meas',name:'Measurements',core:true},{id:'fit',name:'Fit / appearance',core:true},{id:'fabric',name:'Fabric & hand feel',core:false},{id:'color',name:'Color / shade',core:false},{id:'print',name:'Print / embroidery',core:false},{id:'labels',name:'Labels & packing',core:false}];
+const sampleTpl=()=>(Array.isArray(S.settings.sampleChecklist)?S.settings.sampleChecklist:SAMPLE_TPL_DEFAULT).filter(x=>String(x.name||'').trim());
 const isLineLike=i=>!!i&&(i.inspectionKind==='line'||i.inspectionKind==='sample');
 const SAMPLE_TYPES=[['proto','Proto'],['fit','Fit'],['sizeset','Size Set'],['pp','PP Sample'],['top','TOP'],['shipment','Shipment']];
 /* يصغّر محتوى صفحة A4 لو زاد عن صفحة واحدة، عشان تطلع دايماً صفحة كاملة في الـPDF */
@@ -3564,7 +3577,7 @@ function reportPages(i,ed,opt){
     const Dd=ed&&ed.D?ed.D():i,TD='border:1px solid #c3c9bf;padding:4px 6px;font-size:11px;text-align:center';
     const defRows=(i.defs||[]).map(d=>({name:defNm(d),loc:d.loc||'—',sev:sevOf(d),q:qty(d)}));
     const tot=defRows.reduce((a,r)=>a+r.q,0),maj=defRows.filter(r=>r.sev==='major').reduce((a,r)=>a+r.q,0),mnr=defRows.filter(r=>r.sev==='minor').reduce((a,r)=>a+r.q,0);
-    const checks=(i.checks||[]).filter(c=>String(c.name||'').trim()),passed=checks.filter(c=>c.st==='ok').length;
+    const checks=(i.checks||[]).filter(c=>String(c.name||'').trim()&&(c.core||c.st)),passed=checks.filter(c=>c.st==='ok').length;
     const sec=(t,...k)=>h('section',{style:'border:1px solid #cfdcc5;border-radius:4px;overflow:hidden'},h('div',{style:`background:${G};color:#142516;font-weight:800;font-size:12.5px;padding:6px 10px`},t),h('div',{style:'padding:8px'},...k));
     const tile=(t,v,span)=>{const e=v==null||v===''||v==='—';return h('div',{style:`grid-column:span ${span||1};border:1px solid #d6dccf;border-top:3px solid #8fbf6e;border-radius:5px;padding:6px 9px;background:#fbfdf9;min-height:42px;box-sizing:border-box;min-width:0`},h('div',{style:'font-size:8.5px;font-weight:700;color:#5b6b55;text-transform:uppercase;letter-spacing:.3px;margin-bottom:3px'},t),h('div',{style:`font-size:12px;font-weight:700;color:${e?'#a3ab9e':INK};word-break:break-word`},e?'—':String(v)))};
     const box=on=>h('span',{style:`display:inline-block;width:13px;height:13px;border:1.5px solid ${on?'#2f6b2a':'#4f5e49'};border-radius:2px;background:${on?'#2f6b2a':'#fff'};color:#fff;font-size:10px;line-height:13px;font-weight:900;text-align:center;vertical-align:middle`},on?'✓':'');
@@ -3590,7 +3603,7 @@ function reportPages(i,ed,opt){
       h('div',{style:'display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-top:auto;font-size:11px'},[['Inspector',i.inspectorName],['QA Manager',''],['Merchandiser / Client','']].map(([t,n])=>h('div',{style:'border-top:1.5px solid #4f5e49;padding-top:5px;min-height:34px'},h('b',{},t),h('div',{style:'color:#4f5e49'},n||'Name / signature / date')))));
     let sampleEdit=null;
     if(ed){const fl=(t,el)=>h('label',{style:'display:flex;flex-direction:column;gap:3px;min-width:0'},t,el),chip=(on,t,fn,c)=>h('button',{type:'button',class:'btn s'+(on?' p':''),style:on&&c?`background:${c};border-color:${c};color:#fff`:'',onClick:fn},t);
-      Dd.checks=Dd.checks||[];const prev=S.ins.filter(x=>x.inspectionKind==='sample'&&x.id!==Dd.id&&(x.checks||[]).some(c=>String(c.name||'').trim())).sort((a,b)=>(b.updatedAt||0)-(a.updatedAt||0))[0];
+      if(!Dd.checks)Dd.checks=sampleTpl().map(x=>({name:x.name,st:'',core:!!x.core}));
       sampleEdit=h('div',{class:'form',style:'margin:0 0 14px;padding:12px;border:1px solid #cfdcc5;border-radius:8px;background:#f7faf4'},
         h('div',{style:`font-weight:800;font-size:15px;margin-bottom:10px;color:${INK}`},'✏️ '+L('Sample inspection data','بيانات فحص العينات')),
         h('div',{style:'margin-bottom:8px'},h('div',{style:'font-weight:700;margin-bottom:5px'},L('Sample type','نوع العينة')),h('div',{class:'row wrap',style:'gap:6px'},SAMPLE_TYPES.map(([k,t])=>chip(Dd.sampleType===k,t,()=>ed.set('sampleType',k,true))))),
@@ -3599,12 +3612,14 @@ function reportPages(i,ed,opt){
           fl(L('Style','الستايل'),ed.inp('style',{},true)),fl(L('Sales Order','أمر البيع'),ed.inp('salesOrder',{},true)),fl(L('Color','اللون'),ed.inp('colorName',{},true)),fl(L('Size(s)','المقاسات'),ed.inp('sizes',{placeholder:'M / L'},true)),
           fl(L('Samples checked','عدد العينات'),ed.inp('sampleSize',{type:'number',min:0},true)),fl(L('Out-of-tolerance points','نقط خارج التولرانس'),ed.inp('outTol',{type:'number',min:0},true)),fl(L('Submission #','رقم المحاولة'),ed.inp('submission',{type:'number',min:1,placeholder:'1'},true)),fl(L('Date','التاريخ'),ed.inp('date',{type:'datetime-local'},true))),
         h('div',{style:'margin-top:10px'},ed.basics()),
-        h('div',{style:'margin-top:12px;border:1px solid #d4dfcf;border-radius:6px;padding:9px;background:#fff'},h('div',{style:'font-weight:800;font-size:14px;margin-bottom:8px'},L('Evaluation checklist (written by you)','قائمة التقييم (تكتبها بنفسك)')),
-          ...Dd.checks.map(c=>h('div',{style:'display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-bottom:6px'},h('input',{value:c.name||'',placeholder:L('Check point','نقطة الفحص'),style:'flex:1;min-width:150px',onInput:e=>{c.name=e.target.value;ed.set('checks',Dd.checks)}}),
+        h('div',{style:'margin-top:12px;border:1px solid #d4dfcf;border-radius:6px;padding:9px;background:#fff'},h('div',{style:'font-weight:800;font-size:14px;margin-bottom:4px'},L('Evaluation checklist','قائمة التقييم')),
+          h('p',{class:'hint',style:'margin:0 0 8px'},L('Core points stay in the report. Optional points appear in the PDF only when you answer them.','النقط الأساسية دايماً في التقرير. النقط الاختيارية بتظهر في الـPDF بس لو جاوبت عليها.')),
+          ...Dd.checks.map(c=>h('div',{style:'display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-bottom:8px;padding-bottom:8px;border-bottom:1px dashed #e2e8dc'},
+            c.core?h('div',{style:'flex:1;min-width:150px;font-weight:700'},c.name,h('span',{style:'margin-inline-start:6px;font-size:10px;font-weight:700;color:#1f4d1b;background:#dbe9cf;border-radius:999px;padding:2px 8px'},L('Core','أساسية'))):h('input',{value:c.name||'',placeholder:L('Check point','نقطة الفحص'),style:'flex:1;min-width:150px',onInput:e=>{c.name=e.target.value;ed.set('checks',Dd.checks)}}),
             ...[['ok','OK','#2f6b2a'],['nok','Not OK','#a62f2f'],['na','N/A','#6b7280']].map(([k,t,col])=>chip(c.st===k,t,()=>{c.st=c.st===k?'':k;ed.set('checks',Dd.checks,true)},col)),
-            h('button',{type:'button',class:'btn s d',onClick:()=>{Dd.checks=Dd.checks.filter(z=>z!==c);ed.set('checks',Dd.checks,true)}},'×'))),
-          h('div',{class:'row wrap',style:'gap:6px'},h('button',{type:'button',class:'btn s',onClick:()=>{Dd.checks.push({name:'',st:''});ed.set('checks',Dd.checks,true)}},'+ '+L('Add check point','إضافة نقطة فحص')),
-            prev&&!Dd.checks.length?h('button',{type:'button',class:'btn s',onClick:()=>{Dd.checks=prev.checks.filter(c=>String(c.name||'').trim()).map(c=>({name:c.name,st:''}));ed.set('checks',Dd.checks,true)}},'📋 '+L('Copy points from last sample report','انسخ النقط من آخر تقرير عينات')):null)),
+            c.core?null:h('button',{type:'button',class:'btn s d',title:L('Remove from this report','حذف من هذا التقرير'),onClick:()=>{Dd.checks=Dd.checks.filter(z=>z!==c);ed.set('checks',Dd.checks,true)}},'×'))),
+          h('div',{class:'row wrap',style:'gap:6px'},h('button',{type:'button',class:'btn s',onClick:()=>{Dd.checks.push({name:'',st:'',core:false});ed.set('checks',Dd.checks,true)}},'+ '+L('Add a point to this report','إضافة نقطة لهذا التقرير')),
+            h('button',{type:'button',class:'btn s',onClick:()=>{const have=new Set(Dd.checks.map(c=>String(c.name||'').trim().toLowerCase()));sampleTpl().forEach(x=>{if(!have.has(String(x.name).trim().toLowerCase()))Dd.checks.push({name:x.name,st:'',core:!!x.core})});Dd.checks.sort((a,b)=>(b.core?1:0)-(a.core?1:0));ed.set('checks',Dd.checks,true)}},'↺ '+L('Restore missing points from the template','استرجاع النقط الناقصة من القالب')))),
         ed.sampleDefEntry(),
         h('div',{style:'margin-top:12px'},h('div',{style:'font-weight:700;margin-bottom:5px'},L('Final decision','القرار النهائي')),h('div',{class:'row wrap',style:'gap:6px'},decs.map(([k,t,c])=>chip(Dd.decision===k,t,()=>ed.set('decision',Dd.decision===k?'':k,true),c)))),
         h('div',{style:'font-weight:800;font-size:13px;margin:16px 0 0;color:#31432e;border-top:1px dashed #cfdcc5;padding-top:10px'},'👁 '+L('Report preview (updates as you type)','معاينة التقرير (تتحدث أثناء الكتابة)')))}
