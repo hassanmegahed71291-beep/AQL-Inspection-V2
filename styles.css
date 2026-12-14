@@ -882,3 +882,8 @@ html[data-theme="dark"] .fbtn.on{background:#16263d}
 .pie-leg-t .pl-head{font-size:11px;font-weight:700;color:var(--mute);border-bottom:1px solid var(--line);padding-bottom:5px;margin-bottom:2px}
 .pie-leg-t .pl-head span{font-weight:700}.pie-leg-t .pl-head b,.pie-leg-t .pl-head em{font-weight:700;white-space:normal;line-height:1.15;color:var(--mute)}
 @media(max-width:640px){.pie-leg-t li{grid-template-columns:12px minmax(0,1fr) 62px 48px;gap:6px}.pie-leg-t .pl-head{font-size:10px}}
+
+/* pie legend with inspected quantity: name | inspected qty | defects | rate */
+.pie-leg-q li{grid-template-columns:12px minmax(0,1fr) 62px 62px 52px}
+.pie-leg-q .pl-head b,.pie-leg-q .pl-head em{font-size:10.5px}
+@media(max-width:640px){.pie-leg-q li{grid-template-columns:10px minmax(0,1fr) 46px 46px 44px;gap:5px}.pie-leg-q .pl-head{font-size:9px}}
