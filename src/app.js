@@ -363,27 +363,36 @@ function chartsPieSvg(items,size){const data=items.filter(x=>x.value>0),tot=data
   data.forEach((x,k)=>{const c=x.color||PIE_COLORS[k%PIE_COLORS.length],a1=a0+x.value/tot*2*Math.PI;
     if(data.length===1)add('circle',{cx:R,cy:R,r:R,fill:c});else add('path',{d:`M${R} ${R} L${P(a0)} A${R} ${R} 0 ${a1-a0>Math.PI?1:0} 1 ${P(a1)} Z`,fill:c});a0=a1});
   add('circle',{cx:R,cy:R,r:R*.5,fill:'#ffffff'});const t=add('text',{x:R,y:R+size*.06,'text-anchor':'middle','font-size':size*.18,'font-weight':'800',fill:'#1f2937'});t.textContent=String(tot);return svg}
-function chartsCard(s){const data=s.i.filter(x=>x.value>0),tot=data.reduce((a,x)=>a+x.value,0);
-  return h('div',{style:'border:1px solid #d7dee7;border-radius:6px;padding:8px 9px;min-height:200px'},h('div',{style:'font-weight:700;font-size:11px;color:#1f4e79'},s.t),s.n?h('div',{style:'font-size:8px;color:#64748b;margin-top:1px'},s.n):null,
-    tot?h('div',{style:'display:flex;gap:9px;align-items:center;margin-top:8px'},chartsPieSvg(s.i,108),
-      h('div',{style:'flex:1;min-width:0;display:grid;gap:3px'},(()=>{const Q=data.some(x=>x.qty!==undefined),hd=Q?pieHeadsQ(s.t):pieHeads(s.t),G=Q?'display:grid;grid-template-columns:9px minmax(0,1fr) 34px 34px 36px;gap:5px;align-items:center;font-size:8.5px;line-height:1.25':'display:grid;grid-template-columns:9px minmax(0,1fr) 50px 38px;gap:6px;align-items:center;font-size:8.5px;line-height:1.25',HS=G+';font-size:7px;font-weight:700;color:#64748b;border-bottom:1px solid #d7dee7;padding-bottom:2px',ce='text-align:center';
+function chartsCard(s){const data=s.i.filter(x=>x.value>0),tot=data.reduce((a,x)=>a+x.value,0),INK='#172b1a';
+  const body=tot?(()=>{const Q=data.some(x=>x.qty!==undefined),hd=Q?pieHeadsQ(s.t):pieHeads(s.t),G=Q?'display:grid;grid-template-columns:10px minmax(0,1fr) 40px 38px 40px;gap:5px;align-items:center;font-size:9.5px;line-height:1.25':'display:grid;grid-template-columns:10px minmax(0,1fr) 54px 40px;gap:6px;align-items:center;font-size:9.5px;line-height:1.25',ce='text-align:center',
+      HS=G+';font-size:7.5px;font-weight:700;color:#5b6b55;border-bottom:1px solid #cfdcc5;padding-bottom:3px';
     const head=Q?h('div',{style:HS},h('i',{}),h('span',{},hd[0]),h('span',{style:ce},hd[1]),h('span',{style:ce},hd[2]),h('span',{style:'text-align:end'},hd[3])):h('div',{style:HS},h('i',{}),h('span',{},hd[0]),h('span',{style:ce},hd[1]),h('span',{style:'text-align:end'},hd[2]));
-    return[head,...data.map((x,k)=>x.hidden?null:h('div',{style:G},h('i',{style:`width:9px;height:9px;border-radius:2px;background:${x.color||PIE_COLORS[k%PIE_COLORS.length]}`}),h('span',{style:'overflow:hidden;text-overflow:ellipsis;white-space:nowrap'},x.label),...(Q?[h('b',{style:ce},String(x.qty||0)),h('b',{style:ce},String(x.def!==undefined?x.def:x.value)),h('span',{style:'text-align:end;font-weight:700'},rateTxt(x.def!==undefined?x.def:x.value,x.qty))]:[h('b',{style:ce},String(x.value)),h('span',{style:'text-align:end;font-weight:700'},piePct(x.value,tot))])))].filter(Boolean)})()))
-    :h('p',{style:'font-size:9px;color:#64748b;margin:12px 0'},L('No data for the selected filters.','لا توجد بيانات للفلاتر المحددة.')))}
+    const rows=data.map((x,k)=>x.hidden?null:h('div',{style:G+';padding:2px 0;border-bottom:1px dashed #e2e8dc'},h('i',{style:`width:10px;height:10px;border-radius:3px;background:${x.color||PIE_COLORS[k%PIE_COLORS.length]}`}),h('span',{style:'overflow-wrap:anywhere;color:'+INK},x.label),
+      ...(Q?[h('b',{style:ce},String(x.qty||0)),h('b',{style:ce},String(x.def!==undefined?x.def:x.value)),h('b',{style:'text-align:end'},rateTxt(x.def!==undefined?x.def:x.value,x.qty))]:[h('b',{style:ce},String(x.value)),h('b',{style:'text-align:end'},piePct(x.value,tot))]))).filter(Boolean);
+    return h('div',{style:'flex:1;min-height:0;display:flex;gap:12px;align-items:center'},chartsPieSvg(s.i,118),h('div',{style:'flex:1;min-width:0;display:flex;flex-direction:column;gap:2px'},head,...rows))})()
+    :h('p',{style:'font-size:10px;color:#5b6b55;margin:auto;text-align:center'},L('No data for the selected filters.','لا توجد بيانات للفلاتر المحددة.'));
+  return h('section',{style:'border:1px solid #cfdcc5;border-radius:6px;overflow:hidden;display:flex;flex-direction:column;min-height:0;background:#fff'},
+    h('div',{style:'background:#b7d89e;padding:6px 10px'},h('div',{style:`font-weight:800;font-size:12px;color:#142516`},s.t),s.n?h('div',{style:'font-size:8.5px;color:#31432e;margin-top:1px'},s.n):null),
+    h('div',{style:'flex:1;min-height:0;display:flex;padding:10px'},body))}
 async function chartsMakePdf(last,fdesc,F){
   if(!window.jspdf||!window.html2canvas)throw new Error('PDF library missing');
   const pdf=new window.jspdf.jsPDF({unit:'mm',format:'a4',orientation:'portrait',compress:true}),stage=h('div',{class:'stage',style:'position:fixed;left:-12000px;top:0;width:794px'});document.body.append(stage);
-  const dir=S.lang==='ar'?'rtl':'ltr',pages=[];let page,grid;
-  const room=()=>{const top=page.getBoundingClientRect().top;let m=0;[...page.children].forEach(c=>{m=Math.max(m,c.getBoundingClientRect().bottom-top)});return 1123-46-44-m};
-  const newPage=first=>{page=h('div',{class:'rpage cmp-page',dir});stage.append(page);pages.push(page);if(!first)page.append(cmpLogo());if(first){page.append(analysisReportHeader(L('PIE CHARTS REPORT','تقرير الرسوم الدائرية'),[[L('Factory','المصنع'),S.settings.factoryName||'—'],[L('Period','الفترة'),analysisDateRange(F.from,F.to)],[L('Customer','العميل'),F.cu.length?F.cu.join('، '):L('All customers','كل العملاء')],[L('Garment','القطعة'),F.g.length?F.g.map(gName).join('، '):L('All garments','كل القطع')],[L('Report date','تاريخ التقرير'),new Date().toLocaleDateString(S.lang==='ar'?'ar-EG':'en-GB')]]),h('div',{style:'font-size:8.5px;color:#475569;margin:0 0 7px'},fdesc),
-      h('div',{style:'display:grid;grid-template-columns:repeat(5,1fr);gap:7px;margin-bottom:10px'},last.metrics.map(([l,v])=>h('div',{style:'border:1px solid #d7dee7;border-radius:6px;padding:7px 8px;min-height:44px'},h('div',{style:'font-size:8.5px;color:#64748b'},l),h('b',{style:'font-size:18px;color:#1f4e79'},String(v))))))}
-    else page.append(h('div',{class:'cmp-run'},L('Pie charts report — continued','تقرير الرسوم الدائرية — تابع')));
-    grid=h('div',{style:'display:grid;grid-template-columns:1fr 1fr;gap:9px'});page.append(grid)};
+  const dir=S.lang==='ar'?'rtl':'ltr',INK='#172b1a',COL=['#164e79','#398b49','#c83b3b','#d9822b','#6b3fa0','#269aa0'];
+  const tile=(t,v)=>h('div',{style:'border:1px solid #d6dccf;border-top:3px solid #8fbf6e;border-radius:5px;padding:5px 9px;background:#fbfdf9;min-width:0'},h('div',{style:'font-size:8px;font-weight:700;color:#5b6b55;text-transform:uppercase;letter-spacing:.3px'},t),h('div',{style:`font-size:11px;font-weight:700;color:${INK};overflow-wrap:anywhere`},v||'—'));
+  const rows=Math.max(1,Math.ceil(last.sets.length/2));
+  const inner=h('div',{style:'height:1123px;box-sizing:border-box;padding:20px 24px;display:flex;flex-direction:column;gap:10px;font-family:Arial,sans-serif;color:#111;background:#fff'},
+    h('div',{style:'display:flex;align-items:center;justify-content:space-between;gap:12px;border-radius:6px;background:#b7d89e;padding:10px 14px;direction:ltr'},cmpLogo(),
+      h('div',{style:'text-align:end'},h('div',{style:`font-size:21px;font-weight:800;color:${INK}`},'PIE CHARTS REPORT'),h('div',{style:'font-size:11px;font-weight:600;color:#31432e;font-style:italic'},L('Defects & inspection analysis','تحليل العيوب والفحوصات')),h('div',{style:'font-size:10px;color:#31432e;margin-top:2px'},new Date().toLocaleDateString(S.lang==='ar'?'ar-EG':'en-GB')))),
+    h('div',{style:'display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:7px'},tile(L('Factory','المصنع'),S.settings.factoryName),tile(L('Period','الفترة'),analysisDateRange(F.from,F.to)),tile(L('Customer','العميل'),F.cu.length?F.cu.join('، '):L('All customers','كل العملاء')),tile(L('Garment','القطعة'),F.g.length?F.g.map(gName).join('، '):L('All garments','كل القطع'))),
+    fdesc?h('div',{style:'font-size:9px;color:#4f5e49;margin-top:-4px'},fdesc):null,
+    h('div',{style:'display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:7px'},last.metrics.map(([l,v],k)=>h('div',{style:`background:${COL[k%COL.length]};color:#fff;border-radius:6px;padding:7px 6px;text-align:center`},h('div',{style:'font-size:8.5px;font-weight:700;line-height:1.2;min-height:20px;display:flex;align-items:center;justify-content:center'},l),h('b',{style:'font-size:20px'},String(v))))),
+    h('div',{style:`flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-template-rows:repeat(${rows},minmax(0,1fr));gap:10px`},last.sets.map(chartsCard)),
+    h('div',{style:'display:flex;justify-content:space-between;font-size:8.5px;color:#5b6b55;border-top:1px solid #cfdcc5;padding-top:5px'},h('span',{},'Quality Department · قسم الجودة'),h('span',{},S.settings.factoryName||''),h('span',{},'Page 1 / 1')));
+  const page=h('div',{class:'rpage cmp-page',dir,style:'width:794px;height:1123px;overflow:hidden;padding:0;box-sizing:border-box;background:#fff'},inner);
+  stage.append(page);
   try{try{await document.fonts.load("700 12px CalibriX");await document.fonts.ready}catch(e){}
-    newPage(true);last.sets.forEach(s=>{const c=chartsCard(s);grid.append(c);if(room()<0){grid.removeChild(c);newPage(false);grid.append(c)}});
-    pages.forEach((p,k)=>p.append(h('div',{class:'cmp-foot'},h('span',{},'Quality Department · قسم الجودة'),h('span',{},S.settings.factoryName||''),h('span',{},`Page ${k+1} / ${pages.length}`))));
     await new Promise(r=>setTimeout(r,100));
-    for(let k=0;k<pages.length;k++){const c=await window.html2canvas(pages[k],{scale:2,backgroundColor:'#ffffff',useCORS:true,logging:false});if(k)pdf.addPage();pdf.addImage(c.toDataURL('image/jpeg',.93),'JPEG',0,0,210,297,undefined,'FAST')}}
+    const c=await window.html2canvas(page,{scale:2,backgroundColor:'#ffffff',useCORS:true,logging:false});pdf.addImage(c.toDataURL('image/jpeg',.93),'JPEG',0,0,210,297,undefined,'FAST')}
   finally{stage.remove()}
   return pdf.output('blob')}
 async function chartsExport(btn,last,fdesc,F){const t=btn.textContent;btn.disabled=true;btn.textContent=L('Preparing…','جارٍ التجهيز…');
